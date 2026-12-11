@@ -2,8 +2,10 @@
 // 嘀哩嘀哩直播间：布局参照 B 站直播间（直播画面区 + 弹幕区 + 礼物栏 + 关注 + 在线人数），
 // 图标和图片全部用原创小团子形象，不用 B 站的图和 logo。
 // 两种模式：A 角色开播、你看；B 你开播、角色当嘉宾。弹幕、礼物、舰长、SC、关注全都有。
+// 视觉：与小团子吉祥物同一套粉白粉彩设计语言（styles/cute-apps.css）。
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, Coins, Crown, Eye, Gift, Heart, Send, Star, UserPlus, UserCheck } from "lucide-react";
+import { LIVESTREAM_ICON } from "@/lib/cute-icon-images";
 import { loadCharacters } from "@/lib/character-storage";
 import type { Character } from "@/lib/character-types";
 import { getAffection, changeAffection } from "@/lib/affection-storage";
@@ -406,89 +408,130 @@ export function LivestreamApp({ onClose }: { onClose: () => void }) {
   const scRemaining = scPinned ? Math.max(0, Math.ceil((scPinned.expiresAt - Date.now()) / 1000)) : 0;
 
   return (
-    <div style={{ height: "100%", display: "flex", flexDirection: "column", background: "#fff5f8", color: "#3a2b30" }}>
-      <header style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 12px", borderBottom: "1px solid #ffd0de", background: "#fff" }}>
-        <button type="button" aria-label="返回" onClick={() => (view === "home" ? onClose() : view === "live" ? endLive() : setView("home"))} style={{ border: "none", background: "transparent", cursor: "pointer", color: "#d6336c", display: "flex" }}>
-          <ChevronLeft size={22} strokeWidth={2.5} />
+    <div className="ca-app ca-app--live">
+      <header className="ca-header">
+        <button type="button" aria-label="返回" className="ca-back" onClick={() => (view === "home" ? onClose() : view === "live" ? endLive() : setView("home"))}>
+          <ChevronLeft size={21} strokeWidth={2.6} />
         </button>
-        <TuanziIcon style={{ width: 30, height: 30 }} />
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <strong style={{ fontSize: 16 }}>嘀哩嘀哩</strong>
-          {view === "live" ? <div style={{ fontSize: 11, color: "#9c6b7a", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{title}</div> : <div style={{ fontSize: 11, color: "#9c6b7a" }}>直播间</div>}
+        <img src={LIVESTREAM_ICON} alt="小团子" className="ca-header-mascot" draggable={false} />
+        <div className="ca-header-title">
+          <strong>嘀哩嘀哩</strong>
+          <div className="ca-header-sub">{view === "live" ? title : "直播间"}</div>
         </div>
-        <span style={{ display: "flex", alignItems: "center", gap: 4, background: "#fff", border: "1px solid #ffd0de", borderRadius: 999, padding: "4px 10px", fontSize: 13, fontWeight: 700, color: "#b8860b" }}>
+        <span className="ca-coin-pill">
           <Coins size={15} /> {coins}
         </span>
       </header>
 
-      {notice ? (
-        <div style={{ margin: "8px 12px 0", background: "#fff", border: "1px solid #ffc2d4", color: "#c2255c", borderRadius: 10, padding: "8px 10px", fontSize: 13 }}>{notice}</div>
-      ) : null}
+      {notice ? <div className="ca-notice">{notice}</div> : null}
 
       {view === "home" ? (
-        <div style={{ flex: 1, overflowY: "auto", padding: 12, display: "flex", flexDirection: "column", gap: 12 }}>
-          <div style={{ background: "linear-gradient(135deg,#ffe4ef,#ffd6e7)", borderRadius: 14, padding: 12, display: "flex", gap: 10, alignItems: "center" }}>
-            <TuanziIcon style={{ width: 56, height: 56 }} />
-            <div style={{ fontSize: 13, lineHeight: 1.6 }}>
-              <strong>欢迎来到嘀哩嘀哩直播间</strong>
-              <br />角色开播你来看，或者你开播、角色来当嘉宾，都可以。
+        <div className="ca-scroll">
+          <div className="ca-hero">
+            <span className="ca-sparkle" style={{ top: 14, right: "38%", fontSize: 15 }}>✦</span>
+            <span className="ca-sparkle" style={{ bottom: 16, left: "46%", fontSize: 12, animationDelay: "0.9s" }}>♥</span>
+            <div className="ca-hero-row">
+              <img src={LIVESTREAM_ICON} alt="小团子" className="ca-hero-mascot" draggable={false} />
+              <div style={{ minWidth: 0 }}>
+                <div className="ca-hero-title">欢迎来到嘀哩嘀哩直播间</div>
+                <div className="ca-hero-text">角色开播你来看，或者你开播、角色来当嘉宾，都可以。</div>
+              </div>
             </div>
           </div>
 
-          <div style={{ background: "#fff", borderRadius: 14, padding: 12 }}>
-            <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 8 }}>🎙️ 角色开播 · 你看</div>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 8 }}>
+          <div className="ca-mode-card">
+            <div className="ca-mode-title"><span className="ca-mode-badge">🎙️</span> 角色开播 · 你看</div>
+            <div className="ca-char-picker">
               {characters.map(char => (
-                <button key={char.id} type="button" onClick={() => setSelectedId(char.id)} style={{ border: selectedId === char.id ? "2px solid #ff5c8a" : "2px solid #ffd0de", background: "#fff", borderRadius: 999, padding: "5px 10px", fontSize: 13, cursor: "pointer" }}>{char.name}</button>
+                <button
+                  key={char.id}
+                  type="button"
+                  onClick={() => setSelectedId(char.id)}
+                  className={`ca-char-pick${selectedId === char.id ? " ca-char-pick--selected" : ""}`}
+                >
+                  {char.avatar ? (
+                    <img src={char.avatar} alt={char.name} className="ca-avatar" style={{ width: 46, height: 46 }} />
+                  ) : (
+                    <span className="ca-avatar-fallback" style={{ width: 46, height: 46, fontSize: 19 }}>{char.name.slice(0, 1)}</span>
+                  )}
+                  <span className="ca-char-pick-name">{char.name}</span>
+                  <span className="ca-char-pick-affection"><Heart size={11} fill="currentColor" /> {getAffection(char.id)}</span>
+                </button>
               ))}
             </div>
-            <input value={title} onChange={e => setTitle(e.target.value)} placeholder="直播间标题（默认：{名字}的直播间）" style={{ width: "100%", border: "1px solid #ffd0de", borderRadius: 10, padding: "9px 12px", fontSize: 13, outline: "none", boxSizing: "border-box", marginBottom: 8 }} />
+            <input
+              className="ca-input"
+              value={title}
+              onChange={e => setTitle(e.target.value)}
+              placeholder="直播间标题（默认：{名字}的直播间）"
+              style={{ marginBottom: 10 }}
+            />
             <button
               type="button"
               disabled={!selectedId}
               onClick={() => { const char = characters.find(c => c.id === selectedId); if (char) startLive("host", char, title); }}
-              style={{ width: "100%", border: "none", borderRadius: 10, padding: "10px", background: selectedId ? "linear-gradient(135deg,#ff8fab,#ff5c8a)" : "#f1e4e8", color: selectedId ? "#fff" : "#9c6b7a", fontWeight: 700, cursor: selectedId ? "pointer" : "not-allowed" }}
+              className={`ca-btn ca-btn--block ${selectedId ? "ca-btn--primary" : "ca-btn--disabled"}`}
             >
               开播
             </button>
           </div>
 
-          <div style={{ background: "#fff", borderRadius: 14, padding: 12 }}>
-            <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 8 }}>📹 我开播 · 角色当嘉宾</div>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 8 }}>
+          <div className="ca-mode-card" style={{ animationDelay: "70ms" }}>
+            <div className="ca-mode-title"><span className="ca-mode-badge">📹</span> 我开播 · 角色当嘉宾</div>
+            <div className="ca-char-picker">
               {characters.map(char => (
-                <button key={char.id} type="button" onClick={() => setGuestId(char.id)} style={{ border: guestId === char.id ? "2px solid #ff5c8a" : "2px solid #ffd0de", background: "#fff", borderRadius: 999, padding: "5px 10px", fontSize: 13, cursor: "pointer" }}>{char.name} 当嘉宾</button>
+                <button
+                  key={char.id}
+                  type="button"
+                  onClick={() => setGuestId(char.id)}
+                  className={`ca-char-pick${guestId === char.id ? " ca-char-pick--selected" : ""}`}
+                >
+                  {char.avatar ? (
+                    <img src={char.avatar} alt={char.name} className="ca-avatar" style={{ width: 46, height: 46 }} />
+                  ) : (
+                    <span className="ca-avatar-fallback" style={{ width: 46, height: 46, fontSize: 19 }}>{char.name.slice(0, 1)}</span>
+                  )}
+                  <span className="ca-char-pick-name">{char.name}</span>
+                  <span className="ca-char-pick-affection">当嘉宾</span>
+                </button>
               ))}
             </div>
             <button
               type="button"
               disabled={!guestId}
               onClick={() => { const char = characters.find(c => c.id === guestId); if (char) startLive("guest", char, title || "我的直播间"); }}
-              style={{ width: "100%", border: "none", borderRadius: 10, padding: "10px", background: guestId ? "linear-gradient(135deg,#ff8fab,#ff5c8a)" : "#f1e4e8", color: guestId ? "#fff" : "#9c6b7a", fontWeight: 700, cursor: guestId ? "pointer" : "not-allowed" }}
+              className={`ca-btn ca-btn--block ${guestId ? "ca-btn--primary" : "ca-btn--disabled"}`}
             >
               我要开播
             </button>
           </div>
 
           {follows.length > 0 ? (
-            <div style={{ background: "#fff", borderRadius: 14, padding: 12 }}>
-              <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 8 }}>我的关注</div>
+            <div className="ca-card">
+              <h3 className="ca-section-title">我的关注</h3>
               {follows.map(follow => (
-                <div key={follow.characterId} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "6px 0", fontSize: 13 }}>
-                  <span>{follow.characterName}</span>
-                  <button type="button" onClick={() => { const char = characters.find(c => c.id === follow.characterId); if (char) { setSelectedId(char.id); startLive("host", char, `${char.name}的直播间`); } }} style={{ border: "1px solid #ffd0de", background: "#fff5f8", borderRadius: 999, padding: "4px 12px", fontSize: 12, cursor: "pointer", color: "#d6336c" }}>进直播间</button>
+                <div key={follow.characterId} className="ca-history-row">
+                  <span className="ca-history-main">{follow.characterName}</span>
+                  <button
+                    type="button"
+                    className="ca-chip"
+                    style={{ padding: "5px 13px", fontSize: 12.5, color: "#d6336c", fontWeight: 700 }}
+                    onClick={() => { const char = characters.find(c => c.id === follow.characterId); if (char) { setSelectedId(char.id); startLive("host", char, `${char.name}的直播间`); } }}
+                  >
+                    进直播间
+                  </button>
                 </div>
               ))}
             </div>
           ) : null}
 
           {history.length > 0 ? (
-            <div style={{ background: "#fff", borderRadius: 14, padding: 12 }}>
-              <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 8 }}>直播记录</div>
+            <div className="ca-card">
+              <h3 className="ca-section-title">直播记录</h3>
               {history.map(entry => (
-                <div key={entry.id} style={{ display: "flex", justifyContent: "space-between", gap: 8, padding: "6px 0", fontSize: 12, borderTop: "1px solid #ffeef3" }}>
-                  <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{entry.mode === "guest" ? "我开播" : `${entry.characterName}开播`} · {entry.title}</span>
-                  <span style={{ color: "#d6336c", fontWeight: 700, flexShrink: 0 }}>+{entry.affectionDelta} 好感</span>
+                <div key={entry.id} className="ca-history-row">
+                  <span className="ca-history-main">{entry.mode === "guest" ? "我开播" : `${entry.characterName}开播`} · {entry.title}</span>
+                  <span className="ca-history-side">+{entry.affectionDelta} 好感</span>
                 </div>
               ))}
             </div>
@@ -498,115 +541,141 @@ export function LivestreamApp({ onClose }: { onClose: () => void }) {
 
       {view === "live" && character ? (
         <div style={{ flex: 1, display: "flex", flexDirection: "column", minHeight: 0, position: "relative" }}>
-          <TuanziScene label={mode === "host" ? `${character.name}的直播画面` : "你的直播画面"} />
-          <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 12px", background: "#fff", borderBottom: "1px solid #ffe0ea" }}>
-            <span style={{ background: "#ff5c8a", color: "#fff", borderRadius: 4, fontSize: 11, fontWeight: 800, padding: "2px 6px" }}>LIVE</span>
+          <div style={{ position: "relative", flexShrink: 0 }}>
+            <TuanziScene label={mode === "host" ? `${character.name}的直播画面` : "你的直播画面"} />
+            <span className="ca-stage-pill" style={{ left: 12 }}>
+              <span className="ca-live-badge"><span className="ca-live-dot" />LIVE</span>
+            </span>
+            <span className="ca-stage-pill" style={{ right: 12 }}>
+              <Eye size={13} /> {viewerCount} 人在看
+            </span>
+          </div>
+          <div className="ca-live-info">
+            {character.avatar ? (
+              <img src={character.avatar} alt={character.name} className="ca-avatar" style={{ width: 42, height: 42 }} />
+            ) : (
+              <TuanziIcon style={{ width: 42, height: 42, borderRadius: 14, border: "2px solid #fff", boxShadow: "0 5px 14px rgba(110,168,220,.3)" }} />
+            )}
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 13, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+              <div className="ca-live-title">
                 {mode === "host" ? character.name : "你"} · {title}
               </div>
-              <div style={{ fontSize: 11, color: "#9c6b7a", display: "flex", gap: 10 }}>
-                <span style={{ display: "inline-flex", alignItems: "center", gap: 2 }}><Eye size={12} /> {viewerCount} 人在看</span>
+              <div className="ca-live-stats">
                 <span>{formatDuration(durationSec)}</span>
                 {guestChar ? <span>嘉宾：{guestChar.name}</span> : null}
-                <span>好感 {getAffection(character.id)}</span>
+                <span><Heart size={11} color="#ef8fb3" fill="#ef8fb3" /> 好感 {getAffection(character.id)}</span>
               </div>
             </div>
-            <button type="button" onClick={toggleFollow} style={{ border: "none", borderRadius: 999, padding: "6px 12px", background: following ? "#f1e4e8" : "#ff5c8a", color: following ? "#9c6b7a" : "#fff", fontSize: 12, fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", gap: 4 }}>
-              {following ? <><UserCheck size={13} /> 已关注</> : <><UserPlus size={13} /> 关注</>}
+            <button type="button" onClick={toggleFollow} className={`ca-follow-btn ${following ? "ca-follow-btn--on" : "ca-follow-btn--off"}`}>
+              {following ? <><UserCheck size={14} /> 已关注</> : <><UserPlus size={14} /> 关注</>}
             </button>
           </div>
           {!bound ? (
-            <div style={{ margin: "8px 12px 0", background: "#fff7e6", border: "1px solid #ffd591", color: "#8a5a00", borderRadius: 10, padding: "8px 10px", fontSize: 12 }}>
+            <div className="ca-bind-tip">
               还没绑定 API，去 设置 → 绑定管理 → 直播间 绑定。没绑定时，{character.name}会用写好的回复和弹幕互动。
             </div>
           ) : null}
           {scPinned && scRemaining > 0 ? (
-            <div style={{ margin: "8px 12px 0", background: "linear-gradient(135deg,#fff3cd,#ffe69b)", border: "1px solid #f0c040", borderRadius: 10, padding: "8px 10px", fontSize: 12 }}>
-              <strong style={{ color: "#8a5a00" }}>SC 醒目留言 · {scRemaining}秒</strong>
+            <div className="ca-sc-pinned">
+              <div className="ca-sc-pinned-head"><Star size={14} fill="currentColor" /> SC 醒目留言 · {scRemaining}秒</div>
               <div>{scPinned.senderName}：{scPinned.text}</div>
             </div>
           ) : null}
           {giftBanner ? (
-            <div style={{ position: "absolute", top: 150, left: 0, right: 0, textAlign: "center", zIndex: 5, pointerEvents: "none" }}>
-              <span style={{ background: "rgba(255,92,138,.92)", color: "#fff", borderRadius: 999, padding: "6px 14px", fontSize: 13, fontWeight: 700 }}>🎉 {giftBanner}</span>
+            <div className="ca-gift-banner" key={giftBanner}>
+              <span className="ca-burst" style={{ left: "12%", top: 2, ["--bx" as string]: "-16px", ["--by" as string]: "-24px" }}>✦</span>
+              <span className="ca-burst" style={{ left: "30%", top: 0, ["--bx" as string]: "-6px", ["--by" as string]: "-32px", animationDelay: "0.08s" }}>♥</span>
+              <span className="ca-burst" style={{ right: "28%", top: 0, ["--bx" as string]: "8px", ["--by" as string]: "-30px", animationDelay: "0.05s" }}>✦</span>
+              <span className="ca-burst" style={{ right: "10%", top: 2, ["--bx" as string]: "18px", ["--by" as string]: "-22px", animationDelay: "0.12s" }}>⭐</span>
+              <span>🎉 {giftBanner}</span>
             </div>
           ) : null}
-          <div ref={scrollRef} style={{ flex: 1, overflowY: "auto", padding: "8px 12px", display: "flex", flexDirection: "column", gap: 6, minHeight: 0 }}>
+          <div ref={scrollRef} className="ca-danmaku">
             {danmaku.map(item => item.isSystem ? (
-              <div key={item.id} style={{ alignSelf: "center", fontSize: 11, color: "#9c6b7a", background: "rgba(255,255,255,.7)", borderRadius: 999, padding: "2px 10px" }}>{item.text}</div>
+              <div key={item.id} className="ca-dm-system">{item.text}</div>
             ) : (
-              <div key={item.id} style={{ fontSize: 13, lineHeight: 1.5 }}>
-                <span style={{ color: item.isMe ? "#d6336c" : item.isGuest ? "#7c3aed" : "#5b8def", fontWeight: 700 }}>{item.name}：</span>
-                <span>{item.text}</span>
+              <div key={item.id} className="ca-dm">
+                <span className="ca-dm-bubble">
+                  <span className={`ca-dm-name ${item.isMe ? "ca-dm-name--me" : item.isGuest ? "ca-dm-name--guest" : item.name === character.name ? "ca-dm-name--host" : "ca-dm-name--audience"}`}>{item.name}</span>
+                  {item.text}
+                </span>
               </div>
             ))}
           </div>
-          <div style={{ padding: "0 12px 6px", display: "flex", gap: 6 }}>
-            <button type="button" onClick={() => setLikes(l => l + 1)} style={{ border: "1px solid #ffd0de", background: "#fff", borderRadius: 999, padding: "6px 12px", fontSize: 13, cursor: "pointer", display: "flex", alignItems: "center", gap: 4 }}>
-              <Heart size={15} color="#ff5c8a" fill={likes > 0 ? "#ff5c8a" : "none"} /> {likes}
+          <div className="ca-action-bar">
+            <button type="button" className="ca-action-btn" onClick={() => setLikes(l => l + 1)}>
+              <span key={likes} className="ca-like-heart">
+                <Heart size={16} color="#ef8fb3" fill={likes > 0 ? "#ef8fb3" : "none"} />
+              </span>
+              {likes}
             </button>
-            <button type="button" onClick={() => setPanel(panel === "gift" ? null : "gift")} style={{ border: "1px solid #ffd0de", background: panel === "gift" ? "#ffe4ef" : "#fff", borderRadius: 999, padding: "6px 12px", fontSize: 13, cursor: "pointer", display: "flex", alignItems: "center", gap: 4 }}>
-              <Gift size={15} color="#d6336c" /> 礼物
+            <button type="button" className={`ca-action-btn${panel === "gift" ? " ca-action-btn--active-pink" : ""}`} onClick={() => setPanel(panel === "gift" ? null : "gift")}>
+              <Gift size={16} color="#d6336c" /> 礼物
             </button>
-            <button type="button" onClick={() => setPanel(panel === "captain" ? null : "captain")} style={{ border: "1px solid #ffd0de", background: panel === "captain" ? "#ede9fe" : "#fff", borderRadius: 999, padding: "6px 12px", fontSize: 13, cursor: "pointer", display: "flex", alignItems: "center", gap: 4 }}>
-              <Crown size={15} color="#9333ea" /> 舰长
+            <button type="button" className={`ca-action-btn${panel === "captain" ? " ca-action-btn--active-violet" : ""}`} onClick={() => setPanel(panel === "captain" ? null : "captain")}>
+              <Crown size={16} color="#9333ea" /> 舰长
             </button>
-            <button type="button" onClick={() => setPanel(panel === "sc" ? null : "sc")} style={{ border: "1px solid #ffd0de", background: panel === "sc" ? "#fff3cd" : "#fff", borderRadius: 999, padding: "6px 12px", fontSize: 13, cursor: "pointer", display: "flex", alignItems: "center", gap: 4 }}>
-              <Star size={15} color="#d97706" /> SC
+            <button type="button" className={`ca-action-btn${panel === "sc" ? " ca-action-btn--active-gold" : ""}`} onClick={() => setPanel(panel === "sc" ? null : "sc")}>
+              <Star size={16} color="#d97706" /> SC
             </button>
-            <button type="button" onClick={endLive} style={{ marginLeft: "auto", border: "none", borderRadius: 999, padding: "6px 14px", background: "#3a2b30", color: "#fff", fontSize: 13, fontWeight: 700, cursor: "pointer" }}>下播</button>
+            <button type="button" className="ca-btn ca-btn--dark ca-btn--sm" style={{ marginLeft: "auto" }} onClick={endLive}>下播</button>
           </div>
           {panel === "gift" ? (
-            <div style={{ padding: "10px 12px", background: "#fff", borderTop: "1px solid #ffe0ea", display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8 }}>
-              {LIVE_GIFTS.map(gift => (
-                <button key={gift.id} type="button" onClick={() => sendGift(gift.id)} style={{ border: "1px solid #ffd0de", background: "#fff5f8", borderRadius: 12, padding: "10px 4px", cursor: "pointer" }}>
-                  <div style={{ fontSize: 22 }}>{gift.icon}</div>
-                  <div style={{ fontSize: 12, fontWeight: 700 }}>{gift.name}</div>
-                  <div style={{ fontSize: 11, color: "#b8860b" }}>🪙{gift.price}</div>
-                </button>
-              ))}
+            <div className="ca-panel">
+              <div className="ca-gift-grid">
+                {LIVE_GIFTS.map(gift => (
+                  <button key={gift.id} type="button" className="ca-gift-cell" onClick={() => sendGift(gift.id)}>
+                    <span className="ca-gift-emoji">{gift.icon}</span>
+                    <div className="ca-gift-name">{gift.name}</div>
+                    <div className="ca-gift-price">🪙{gift.price}</div>
+                  </button>
+                ))}
+              </div>
             </div>
           ) : null}
           {panel === "captain" ? (
-            <div style={{ padding: "10px 12px", background: "#fff", borderTop: "1px solid #ffe0ea", display: "flex", flexDirection: "column", gap: 8 }}>
+            <div className="ca-panel" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
               {CAPTAIN_TIERS.map(tier => (
-                <div key={tier.id} style={{ display: "flex", alignItems: "center", gap: 8, border: `1px solid ${tier.color}44`, borderRadius: 12, padding: "10px 12px" }}>
-                  <Crown size={20} color={tier.color} />
-                  <div style={{ flex: 1 }}>
-                    <div style={{ fontWeight: 700, fontSize: 13, color: tier.color }}>{tier.name}</div>
-                    <div style={{ fontSize: 11, color: "#9c6b7a" }}>专属弹幕颜色 · 进场横幅 · 专属表情包 · {tier.days} 天</div>
+                <div key={tier.id} className="ca-captain-card" style={{ borderColor: `${tier.color}66`, background: `linear-gradient(135deg, #fff, ${tier.color}14)` }}>
+                  <span className="ca-captain-badge" style={{ background: `linear-gradient(135deg, ${tier.color}cc, ${tier.color})` }}>
+                    <Crown size={21} />
+                  </span>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div className="ca-captain-name" style={{ color: tier.color }}>{tier.name}</div>
+                    <div className="ca-captain-perks">专属弹幕颜色 · 进场横幅 · 专属表情包 · {tier.days} 天</div>
                   </div>
-                  <button type="button" onClick={() => openCaptain(tier.id)} style={{ border: "none", borderRadius: 999, padding: "6px 12px", background: tier.color, color: "#fff", fontWeight: 700, fontSize: 12, cursor: "pointer" }}>🪙{tier.price} 开通</button>
+                  <button type="button" className="ca-captain-open" style={{ background: `linear-gradient(135deg, ${tier.color}cc, ${tier.color})` }} onClick={() => openCaptain(tier.id)}>
+                    🪙{tier.price} 开通
+                  </button>
                 </div>
               ))}
               {captains.length > 0 ? (
-                <div style={{ fontSize: 12, color: "#9c6b7a" }}>
+                <div style={{ fontSize: 12, color: "#8aa3b8", lineHeight: 1.7 }}>
                   舰长列表：{captains.map(c => `${c.name}（${CAPTAIN_TIERS.find(t => t.id === c.tier)?.name ?? c.tier}，剩 ${captainDaysLeft(c)} 天）`).join("、")}
                 </div>
               ) : null}
-              {myCaptain ? <div style={{ fontSize: 12, color: "#9333ea" }}>你已开通{CAPTAIN_TIERS.find(t => t.id === myCaptain.tier)?.name}，剩余 {captainDaysLeft(myCaptain)} 天。</div> : null}
+              {myCaptain ? <div style={{ fontSize: 12.5, fontWeight: 700, color: "#9333ea" }}>你已开通{CAPTAIN_TIERS.find(t => t.id === myCaptain.tier)?.name}，剩余 {captainDaysLeft(myCaptain)} 天。</div> : null}
             </div>
           ) : null}
           {panel === "sc" ? (
-            <div style={{ padding: "10px 12px", background: "#fff", borderTop: "1px solid #ffe0ea", display: "flex", flexDirection: "column", gap: 8 }}>
-              <input value={scText} onChange={e => setScText(e.target.value)} placeholder="写一句醒目留言…" style={{ border: "1px solid #ffd0de", borderRadius: 10, padding: "9px 12px", fontSize: 13, outline: "none" }} />
+            <div className="ca-panel" style={{ display: "flex", flexDirection: "column", gap: 9 }}>
+              <input className="ca-input" value={scText} onChange={e => setScText(e.target.value)} placeholder="写一句醒目留言…" />
               {SC_TIERS.map(tier => (
-                <button key={tier.id} type="button" onClick={() => sendSc(tier.id)} style={{ border: "1px solid #f0c040", background: "#fffbe6", borderRadius: 10, padding: "8px 12px", fontSize: 13, cursor: "pointer", textAlign: "left" }}>
-                  <Star size={13} color="#d97706" /> {tier.label}
+                <button key={tier.id} type="button" className="ca-sc-option" onClick={() => sendSc(tier.id)}>
+                  <Star size={15} color="#d97706" fill="#fbbf24" /> {tier.label}
                 </button>
               ))}
             </div>
           ) : null}
-          <div style={{ display: "flex", gap: 8, padding: "0 12px 12px" }}>
+          <div className="ca-composer">
             <input
+              className="ca-input ca-input--pill"
               value={danmakuInput}
               onChange={e => setDanmakuInput(e.target.value)}
               onKeyDown={e => { if (e.key === "Enter") sendDanmaku(); }}
               placeholder="发一条弹幕…"
-              style={{ flex: 1, border: "1px solid #ffd0de", borderRadius: 999, padding: "9px 14px", fontSize: 14, outline: "none", background: "#fff" }}
             />
-            <button type="button" disabled={!danmakuInput.trim()} onClick={sendDanmaku} style={{ border: "none", borderRadius: 999, padding: "0 16px", background: "#ff5c8a", color: "#fff", fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", gap: 4 }}>
+            <button type="button" className="ca-send-btn" disabled={!danmakuInput.trim()} onClick={sendDanmaku}>
               <Send size={15} /> 发送
             </button>
           </div>
@@ -614,24 +683,41 @@ export function LivestreamApp({ onClose }: { onClose: () => void }) {
       ) : null}
 
       {view === "settle" && settle ? (
-        <div style={{ flex: 1, overflowY: "auto", padding: 16, display: "flex", flexDirection: "column", gap: 12 }}>
-          <div style={{ background: "#fff", borderRadius: 16, padding: 16, textAlign: "center" }}>
-            <div style={{ fontSize: 18, fontWeight: 800, color: "#d6336c" }}>下播啦</div>
-            <div style={{ fontSize: 13, color: "#9c6b7a", marginTop: 4 }}>{settle.mode === "guest" ? "我开播" : `${settle.characterName}开播`} · {settle.title}</div>
+        <div className="ca-scroll">
+          <div className="ca-settle-hero">
+            <img src={LIVESTREAM_ICON} alt="小团子" className="ca-hero-mascot" style={{ width: 76, height: 76, margin: "0 auto 10px", display: "block", position: "relative" }} draggable={false} />
+            <div className="ca-settle-title">下播啦</div>
+            <div className="ca-settle-sub">{settle.mode === "guest" ? "我开播" : `${settle.characterName}开播`} · {settle.title}</div>
           </div>
-          <div style={{ background: "#fff", borderRadius: 14, padding: 14, fontSize: 14, display: "flex", flexDirection: "column", gap: 6 }}>
-            <div style={{ display: "flex", justifyContent: "space-between" }}><span>直播时长</span><span>{formatDuration(settle.durationSec)}</span></div>
-            <div style={{ display: "flex", justifyContent: "space-between" }}><span>弹幕条数</span><span>{settle.danmakuCount}</span></div>
-            <div style={{ display: "flex", justifyContent: "space-between" }}><span>点赞数</span><span>{settle.likeCount}</span></div>
-            <div style={{ display: "flex", justifyContent: "space-between" }}><span>观众送礼收入</span><span style={{ color: "#b8860b", fontWeight: 700 }}>🪙{settle.coinsEarned}</span></div>
-            <div style={{ display: "flex", justifyContent: "space-between", borderTop: "1px solid #ffe0ea", paddingTop: 8, fontWeight: 800, color: "#d6336c" }}><span>好感变化</span><span>+{settle.affectionDelta}</span></div>
+          <div className="ca-stat-grid">
+            <div className="ca-stat">
+              <div className="ca-stat-value">{formatDuration(settle.durationSec)}</div>
+              <div className="ca-stat-label">直播时长</div>
+            </div>
+            <div className="ca-stat">
+              <div className="ca-stat-value">{settle.danmakuCount}</div>
+              <div className="ca-stat-label">弹幕条数</div>
+            </div>
+            <div className="ca-stat">
+              <div className="ca-stat-value">{settle.likeCount}</div>
+              <div className="ca-stat-label">点赞数</div>
+            </div>
+            <div className="ca-stat">
+              <div className="ca-stat-value" style={{ color: "#9a6a00" }}>🪙{settle.coinsEarned}</div>
+              <div className="ca-stat-label">观众送礼收入</div>
+            </div>
+          </div>
+          <div className="ca-card" style={{ padding: "6px 16px" }}>
+            <div className="ca-row ca-row--total" style={{ borderTop: "none", marginTop: 0, padding: "10px 0" }}>
+              <span>好感变化</span><span>+{settle.affectionDelta}</span>
+            </div>
           </div>
           {settle.giftsReceived.length > 0 ? (
-            <div style={{ background: "rgba(255,255,255,.8)", borderRadius: 12, padding: 12, fontSize: 12, color: "#9c6b7a" }}>
+            <div className="ca-empty" style={{ padding: "14px 16px", fontSize: 12.5 }}>
               观众送礼：{settle.giftsReceived.map(g => `${getLiveGift(g.giftId)?.name ?? g.giftId}×${g.count}`).join("、")}
             </div>
           ) : null}
-          <button type="button" onClick={() => { setCharacters(loadCharacters()); setFollows(loadLiveFollows()); setHistory(loadLivestreamHistory().slice(0, 8)); setView("home"); }} style={{ border: "none", borderRadius: 12, padding: "12px", background: "linear-gradient(135deg,#ff8fab,#ff5c8a)", color: "#fff", fontWeight: 700, fontSize: 15, cursor: "pointer" }}>返回</button>
+          <button type="button" className="ca-btn ca-btn--primary ca-btn--block" onClick={() => { setCharacters(loadCharacters()); setFollows(loadLiveFollows()); setHistory(loadLivestreamHistory().slice(0, 8)); setView("home"); }}>返回</button>
         </div>
       ) : null}
     </div>

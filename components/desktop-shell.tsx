@@ -32,7 +32,6 @@ import InterviewMagazineApp from "@/components/interview/interview-magazine-app"
 import { DateApp } from "@/components/date/date-app";
 import { LivestreamApp } from "@/components/livestream/livestream-app";
 import { GachaApp } from "@/components/gacha/gacha-app";
-import { DateHeartIcon, GachaGiftIcon, TuanziIcon } from "@/components/cute-icons";
 import { CoCreateApp } from "@/components/cocreate/cocreate-app";
 import { AppMarketApp } from "@/components/app-market/app-market-app";
 import { CustomAppRunner } from "@/components/app-market/custom-app-runner";
@@ -44,6 +43,7 @@ import { hydrateMomentsStorage } from "@/lib/moments-storage";
 import { hydrateSettingsDb } from "@/lib/settings-db";
 import { hydrateCheckPhoneStorage } from "@/lib/checkphone-storage";
 import {
+  BUILTIN_ICON_IMAGES,
   DOCK_DEFAULT,
   ICONS,
   PAGE_1_DEFAULT,
@@ -2090,7 +2090,7 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets }: Deskto
     const customUrl = meta.customApp && customAppIconStyles[meta.customApp.id] !== "global"
       ? meta.customApp.iconDataUrl ?? null
       : null;
-    const imageUrl = skinUrl || customUrl;
+    const imageUrl = skinUrl || customUrl || (!meta.customApp ? BUILTIN_ICON_IMAGES[meta.id as IconId] ?? null : null);
     return (
       <span key={memberId} className="folder-mini" aria-hidden>
         {imageUrl ? (
@@ -4491,7 +4491,7 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#121110;color:rgb
                               const customIconUrl = customApp && customAppIconStyles[customApp.id] !== "global"
                                 ? customApp.iconDataUrl ?? null
                                 : null;
-                              const iconImageUrl = iconSkinUrl || customIconUrl;
+                              const iconImageUrl = iconSkinUrl || customIconUrl || (builtinIconId ? BUILTIN_ICON_IMAGES[builtinIconId] ?? null : null);
                               const hasImageIcon = Boolean(iconImageUrl);
                               // 聊天图标右上角不显示未读红点（用户偏好）：未读只在聊天会话列表内以红点展示
                               const badgeCount = customApp ? customAppBadges[customApp.id] ?? 0 : 0;
@@ -4515,35 +4515,11 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#121110;color:rgb
                                         style={{ backgroundImage: `url("${iconImageUrl}")` }}
                                       />
                                     ) : null}
-                                    {builtinIconId === "date" ? (
-                                      <DateHeartIcon
-                                        className={
-                                          iconSkinUrl
-                                          ? "icon-glyph icon-glyph-hidden"
-                                          : "icon-glyph"
-                                        }
-                                      />
-                                    ) : builtinIconId === "livestream" ? (
-                                      <TuanziIcon
-                                        className={
-                                          iconSkinUrl
-                                          ? "icon-glyph icon-glyph-hidden"
-                                          : "icon-glyph"
-                                        }
-                                      />
-                                    ) : builtinIconId === "gacha" ? (
-                                      <GachaGiftIcon
-                                        className={
-                                          iconSkinUrl
-                                          ? "icon-glyph icon-glyph-hidden"
-                                          : "icon-glyph"
-                                        }
-                                      />
-                                    ) : builtinIconId ? (
+                                    {builtinIconId ? (
                                       <IconGlyph
                                         id={builtinIconId}
                                         className={
-                                          iconSkinUrl
+                                          iconImageUrl
                                           ? "icon-glyph icon-glyph-hidden"
                                           : "icon-glyph"
                                         }
@@ -4625,7 +4601,7 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#121110;color:rgb
                     const customIconUrl = customApp && customAppIconStyles[customApp.id] !== "global"
                       ? customApp.iconDataUrl ?? null
                       : null;
-                    const iconImageUrl = iconSkinUrl || customIconUrl;
+                    const iconImageUrl = iconSkinUrl || customIconUrl || (builtinIconId ? BUILTIN_ICON_IMAGES[builtinIconId] ?? null : null);
                     const hasImageIcon = Boolean(iconImageUrl);
                     const isDragging = dragItem?.type === "icon" && dragItem.id === iconId;
                     return (
@@ -4653,7 +4629,7 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#121110;color:rgb
                             <IconGlyph
                               id={builtinIconId}
                               className={
-                                iconSkinUrl
+                                iconImageUrl
                                 ? "icon-glyph icon-glyph-hidden"
                                 : "icon-glyph"
                               }

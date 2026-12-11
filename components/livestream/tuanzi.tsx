@@ -1,32 +1,31 @@
 // components/livestream/tuanzi.tsx
-// 小团子直播画面：原创小团子形象（按参考图画的 SVG）+ 粉色直播间背景。
+// 小团子直播画面：原创小团子吉祥物图片（lib/cute-icon-images.ts 内嵌）+ 粉蓝直播间背景。
 import type { CSSProperties } from "react";
-import { TuanziIcon } from "@/components/cute-icons";
+import { LIVESTREAM_ICON } from "@/lib/cute-icon-images";
 
-export { TuanziIcon };
+export function TuanziIcon({ className, style }: { className?: string; style?: CSSProperties }) {
+  return (
+    <img
+      src={LIVESTREAM_ICON}
+      alt="小团子"
+      className={className}
+      style={{ objectFit: "cover", borderRadius: "30%", ...style }}
+      draggable={false}
+    />
+  );
+}
 
 export function TuanziScene({ label, style }: { label?: string; style?: CSSProperties }) {
   return (
-    <div style={{
-      position: "relative",
-      width: "100%",
-      aspectRatio: "16 / 9",
-      background: "linear-gradient(135deg,#ffd6e7 0%,#ffb3c6 45%,#ff9ebb 100%)",
-      overflow: "hidden",
-      display: "flex",
-      alignItems: "center",
-      justifyContent: "center",
-      ...style,
-    }}>
-      <span style={{ position: "absolute", top: 10, left: 12, fontSize: 22, opacity: 0.9 }}>✦</span>
-      <span style={{ position: "absolute", top: 26, right: 18, fontSize: 14, opacity: 0.8 }}>♥</span>
-      <span style={{ position: "absolute", bottom: 14, left: 20, fontSize: 14, opacity: 0.8 }}>♥</span>
-      <span style={{ position: "absolute", bottom: 22, right: 14, fontSize: 18, opacity: 0.9 }}>✦</span>
-      <span style={{ position: "absolute", top: "50%", left: "50%", transform: "translate(-50%,-50%)", width: 120, height: 120, borderRadius: "50%", background: "rgba(255,255,255,.35)" }} />
-      <TuanziIcon style={{ width: 110, height: 110, position: "relative", zIndex: 1 }} />
-      {label ? (
-        <span style={{ position: "absolute", bottom: 8, left: 0, right: 0, textAlign: "center", fontSize: 12, color: "#fff", textShadow: "0 1px 4px rgba(0,0,0,.3)", zIndex: 2 }}>{label}</span>
-      ) : null}
+    <div className="ca-stage" style={style}>
+      <span className="ca-stage-deco" style={{ top: 14, left: 18, fontSize: 20 }}>✦</span>
+      <span className="ca-stage-deco" style={{ top: 34, right: 24, fontSize: 15, animationDelay: "0.5s" }}>♥</span>
+      <span className="ca-stage-deco" style={{ bottom: 30, left: 30, fontSize: 14, animationDelay: "1s" }}>♥</span>
+      <span className="ca-stage-deco" style={{ bottom: 44, right: 20, fontSize: 19, animationDelay: "0.8s" }}>✦</span>
+      <span className="ca-stage-deco" style={{ top: 18, left: "32%", fontSize: 12, animationDelay: "1.4s" }}>✦</span>
+      <span className="ca-stage-deco" style={{ top: 52, right: "30%", fontSize: 11, animationDelay: "1.9s" }}>♥</span>
+      <img src={LIVESTREAM_ICON} alt="小团子" className="ca-stage-mascot" draggable={false} />
+      {label ? <span className="ca-stage-label">{label}</span> : null}
     </div>
   );
 }

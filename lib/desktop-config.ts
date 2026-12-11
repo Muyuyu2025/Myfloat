@@ -1,3 +1,4 @@
+import { DATE_ICON, LIVESTREAM_ICON, GACHA_ICON } from "@/lib/cute-icon-images";
 import type { CustomAppIconId } from "@/lib/custom-app-types";
 
 export type IconId =
@@ -105,4 +106,12 @@ export const ICONS: Record<IconId, IconMeta> = {
   date: { id: "date", label: "约会", tone: "var(--c-icon-rose)", placeholder: false },
   livestream: { id: "livestream", label: "嘀哩嘀哩", tone: "var(--c-icon-blue)", placeholder: false },
   gacha: { id: "gacha", label: "抽卡", tone: "var(--c-icon-amber)", placeholder: false },
+};
+
+// 三个新 App 的桌面图标用精致吉祥物图片（public/icons/），与小团子同一套粉彩风格。
+// 用户在主题里给图标换了皮肤时，皮肤优先于这里的默认图。
+export const BUILTIN_ICON_IMAGES: Partial<Record<IconId, string>> = {
+  date: DATE_ICON,
+  livestream: LIVESTREAM_ICON,
+  gacha: GACHA_ICON,
 };
