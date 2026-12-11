@@ -2,8 +2,8 @@
 // 嘀哩嘀哩直播间：布局参照 B 站直播间（直播画面区 + 弹幕区 + 礼物栏 + 关注 + 在线人数），
 // 图标和图片全部用原创小团子形象，不用 B 站的图和 logo。
 // 两种模式：A 角色开播、你看；B 你开播、角色当嘉宾。弹幕、礼物、舰长、SC、关注全都有。
-// 视觉：与小手机其他自带 App 一致的默认长相（PageShell + menu-group/g-card/ui-btn 等默认组件）。
-import { useEffect, useRef, useState } from "react";
+// 视觉：B 站式直播间布局（主播信息 + 小团子画面区 + 飞过画面的弹幕 + 弹幕列表 + 礼物栏），配色保持轻。
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Check, Coins, Crown, Eye, Gift, Heart, Send, Star, UserPlus, UserCheck } from "lucide-react";
 import { PageShell } from "@/components/ui/page-shell";
 import { loadCharacters } from "@/lib/character-storage";
@@ -37,6 +37,7 @@ import {
   type LiveScRecord,
 } from "@/lib/livestream-storage";
 import { callLivestreamLLM, hasLivestreamBinding } from "@/lib/livestream-engine";
+import { LIVESTREAM_MASCOT_IMAGE } from "@/lib/livestream-mascot";
 
 type View = "home" | "live" | "settle";
 type DanmakuItem = { id: string; name: string; text: string; color?: string; isSystem?: boolean; isMe?: boolean; isGuest?: boolean };
@@ -67,6 +68,26 @@ function pick<T>(items: T[]): T {
   return items[Math.floor(Math.random() * items.length)];
 }
 
+const DANMAKU_NAME_COLORS = ["#7aa7c7", "#c48bb8", "#7fb59a", "#c49a6c", "#8d94c9", "#b57f8e"];
+
+function danmakuNameColor(item: DanmakuItem, characterName: string): string {
+  if (item.isMe) return "#df7f9c";
+  if (item.name === characterName) return item.isGuest ? "#9a7fc4" : "#5b9bd5";
+  let hash = 0;
+  for (let i = 0; i < item.name.length; i += 1) hash = (hash * 31 + item.name.charCodeAt(i)) >>> 0;
+  return DANMAKU_NAME_COLORS[hash % DANMAKU_NAME_COLORS.length];
+}
+
+function flyingDanmakuStyle(item: DanmakuItem, index: number): CSSProperties {
+  let hash = 0;
+  for (let i = 0; i < item.id.length; i += 1) hash = (hash * 33 + item.id.charCodeAt(i)) >>> 0;
+  const lane = (hash + index) % 5;
+  return {
+    top: 18 + lane * 30,
+    animationDuration: `${8 + (hash % 4)}s`,
+  };
+}
+
 export function LivestreamApp({ onClose }: { onClose: () => void }) {
   const [view, setView] = useState<View>("home");
   const [characters, setCharacters] = useState<Character[]>(() => loadCharacters());
@@ -82,7 +103,7 @@ export function LivestreamApp({ onClose }: { onClose: () => void }) {
   const [likes, setLikes] = useState(0);
   const [danmaku, setDanmaku] = useState<DanmakuItem[]>([]);
   const [danmakuInput, setDanmakuInput] = useState("");
-  const [panel, setPanel] = useState<"gift" | "captain" | "sc" | null>(null);
+  const [panel, setPanel] = useState<"captain" | "sc" | null>(null);
   const [scText, setScText] = useState("");
   const [scPinned, setScPinned] = useState<ScPinned | null>(null);
   const [giftBanner, setGiftBanner] = useState<string | null>(null);
@@ -437,40 +458,90 @@ export function LivestreamApp({ onClose }: { onClose: () => void }) {
         <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0, position: "relative" }}>
           {notice ? <div style={{ padding: "8px 16px 0" }}><div className="g-card" style={{ padding: "10px 14px", fontSize: 12.5, color: "var(--c-text-title)" }}>{notice}</div></div> : null}
 
-          <div style={{ position: "relative", flexShrink: 0, background: "linear-gradient(135deg, rgba(252, 231, 238, 0.68), rgba(226, 238, 250, 0.68)), var(--c-panel)", borderBottom: "0.5px solid var(--c-panel-border)", padding: "28px 16px 18px", display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
-            <span style={{ position: "absolute", left: 16, top: 12, display: "inline-flex", alignItems: "center", gap: 5, fontSize: 11, fontWeight: 600, letterSpacing: 0.5, color: "#df7f9c" }}>
-              <span style={{ width: 7, height: 7, borderRadius: "50%", background: "#ed93ad" }} /> LIVE
-            </span>
-            <span style={{ position: "absolute", right: 16, top: 12, display: "inline-flex", alignItems: "center", gap: 4, fontSize: 12, color: "var(--c-text)" }}>
-              <Eye size={14} strokeWidth={1.5} /> {viewerCount} 人在看
-            </span>
-            {character.avatar ? (
-              <img src={character.avatar} alt={character.name} style={{ width: 72, height: 72, borderRadius: "50%", objectFit: "cover" }} />
-            ) : (
-              <span className="ui-avatar" style={{ width: 72, height: 72, fontSize: 28 }}>{character.name.slice(0, 1)}</span>
-            )}
-            <div style={{ fontSize: 12.5, color: "var(--c-text)" }}>{mode === "host" ? `${character.name}的直播画面` : "你的直播画面"}</div>
-          </div>
+          <style>{`
+            .dili-flying-danmaku {
+              position: absolute;
+              left: 0;
+              z-index: 3;
+              max-width: 78%;
+              overflow: hidden;
+              padding: 3px 10px;
+              border: 0.5px solid rgba(255, 255, 255, 0.72);
+              border-radius: 999px;
+              background: rgba(255, 255, 255, 0.74);
+              box-shadow: 0 2px 10px rgba(190, 130, 150, 0.12);
+              color: #5b4a52;
+              font-size: 13px;
+              font-weight: 600;
+              line-height: 1.35;
+              text-overflow: ellipsis;
+              white-space: nowrap;
+              pointer-events: none;
+              animation-name: dili-danmaku-fly;
+              animation-timing-function: linear;
+              animation-fill-mode: forwards;
+              will-change: transform;
+            }
+            @keyframes dili-danmaku-fly {
+              from { transform: translateX(100cqw); }
+              to { transform: translateX(-110%); }
+            }
+            @media (prefers-reduced-motion: reduce) {
+              .dili-flying-danmaku { display: none; }
+            }
+          `}</style>
 
-          <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 16px", background: "var(--c-panel)", borderBottom: "0.5px solid var(--c-panel-border)", flexShrink: 0 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 11, padding: "11px 16px", background: "rgba(255, 252, 250, 0.96)", borderBottom: "0.5px solid var(--c-panel-border)", flexShrink: 0 }}>
             {character.avatar ? (
-              <img src={character.avatar} alt={character.name} style={{ width: 42, height: 42, borderRadius: "50%", objectFit: "cover", flexShrink: 0 }} />
+              <img src={character.avatar} alt={character.name} style={{ width: 42, height: 42, borderRadius: "50%", objectFit: "cover", flexShrink: 0, border: "1.5px solid rgba(242, 139, 171, 0.45)" }} />
             ) : (
-              <span className="ui-avatar" style={{ width: 42, height: 42, fontSize: 17, flexShrink: 0 }}>{character.name.slice(0, 1)}</span>
+              <span className="ui-avatar" style={{ width: 42, height: 42, fontSize: 17, flexShrink: 0, border: "1.5px solid rgba(242, 139, 171, 0.45)" }}>{character.name.slice(0, 1)}</span>
             )}
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 14, fontWeight: 600, color: "var(--c-text-title)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+              <div style={{ fontSize: 14, fontWeight: 650, color: "var(--c-text-title)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                 {mode === "host" ? character.name : "你"} · {title}
               </div>
-              <div style={{ display: "flex", gap: 10, fontSize: 12, color: "var(--c-text)", marginTop: 2, fontVariantNumeric: "tabular-nums" }}>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "2px 10px", fontSize: 12, color: "var(--c-text)", marginTop: 2, fontVariantNumeric: "tabular-nums" }}>
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 3 }}><Eye size={13} strokeWidth={1.5} /> {viewerCount} 人在看</span>
                 <span>{formatDuration(durationSec)}</span>
                 {guestChar ? <span>嘉宾：{guestChar.name}</span> : null}
                 <span style={{ display: "inline-flex", alignItems: "center", gap: 3 }}><Heart size={12} strokeWidth={1.6} color="#df7f9c" fill="rgba(237, 147, 173, 0.28)" /> 好感 {getAffection(character.id)}</span>
               </div>
             </div>
-            <button type="button" className={following ? "ui-btn ui-btn-outline" : "ui-btn ui-btn-primary"} style={{ padding: "8px 14px", flexShrink: 0 }} onClick={toggleFollow}>
+            <button
+              type="button"
+              className={following ? "ui-btn ui-btn-outline" : "ui-btn"}
+              style={following ? { padding: "8px 13px", flexShrink: 0 } : { padding: "8px 14px", flexShrink: 0, border: "none", borderRadius: 999, background: "#f28bab", color: "#fff", fontWeight: 650, boxShadow: "0 4px 14px rgba(242, 139, 171, 0.24)" }}
+              onClick={toggleFollow}
+            >
               {following ? <><UserCheck size={14} /> 已关注</> : <><UserPlus size={14} /> 关注</>}
             </button>
+          </div>
+
+          <div style={{ position: "relative", height: 238, flexShrink: 0, overflow: "hidden", containerType: "inline-size", background: "linear-gradient(135deg, #fff7f8 0%, #fdeef4 48%, #eaf3fb 100%)", borderBottom: "0.5px solid var(--c-panel-border)" }}>
+            <img
+              src={LIVESTREAM_MASCOT_IMAGE}
+              alt="小团子主播"
+              style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", objectPosition: "center 58%" }}
+            />
+            <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(255,255,255,0.08), transparent 34%, transparent 72%, rgba(255,248,250,0.28))", pointerEvents: "none" }} />
+            <span style={{ position: "absolute", left: 12, top: 11, zIndex: 4, display: "inline-flex", alignItems: "center", gap: 5, padding: "4px 8px", borderRadius: 999, background: "rgba(255,255,255,0.82)", fontSize: 11, fontWeight: 700, letterSpacing: 0.5, color: "#df6f96", backdropFilter: "blur(6px)" }}>
+              <span style={{ width: 7, height: 7, borderRadius: "50%", background: "#f28bab" }} /> LIVE
+            </span>
+            <span style={{ position: "absolute", right: 12, top: 11, zIndex: 4, display: "inline-flex", alignItems: "center", gap: 4, padding: "4px 8px", borderRadius: 999, background: "rgba(255,255,255,0.78)", fontSize: 12, color: "#6d6268", backdropFilter: "blur(6px)", fontVariantNumeric: "tabular-nums" }}>
+              <Eye size={14} strokeWidth={1.5} /> {viewerCount}
+            </span>
+            {danmaku.filter(item => !item.isSystem).slice(-12).map((item, index) => (
+              <span key={item.id} className="dili-flying-danmaku" style={flyingDanmakuStyle(item, index)}>{item.text}</span>
+            ))}
+            <span style={{ position: "absolute", left: 12, bottom: 11, zIndex: 4, padding: "4px 9px", borderRadius: 999, background: "rgba(255,255,255,0.78)", color: "#75656d", fontSize: 12, backdropFilter: "blur(6px)" }}>
+              {mode === "host" ? `${character.name} · 小团子直播中` : `你 · ${character.name}当嘉宾`}
+            </span>
+            {giftBanner ? (
+              <div style={{ position: "absolute", left: "50%", bottom: 42, zIndex: 5, transform: "translateX(-50%)", maxWidth: "86%", padding: "7px 13px", border: "0.5px solid rgba(242, 139, 171, 0.35)", borderRadius: 999, background: "rgba(255,255,255,0.9)", boxShadow: "0 6px 20px rgba(190, 130, 150, 0.16)", fontSize: 13, fontWeight: 600, color: "#8a5b6d", textAlign: "center", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", backdropFilter: "blur(8px)" }}>
+                {giftBanner}
+              </div>
+            ) : null}
           </div>
 
           {!bound ? (
@@ -486,35 +557,37 @@ export function LivestreamApp({ onClose }: { onClose: () => void }) {
               <div>{scPinned.senderName}：{scPinned.text}</div>
             </div>
           ) : null}
-          {giftBanner ? (
-            <div style={{ margin: "10px 16px 0", padding: "10px 14px", borderRadius: "var(--ui-radius-card)", background: "var(--c-panel)", boxShadow: "0 8px 24px rgba(0,0,0,0.025)", fontSize: 13, color: "var(--c-text-title)", textAlign: "center", flexShrink: 0 }}>
-              {giftBanner}
-            </div>
-          ) : null}
-
           <div ref={scrollRef} style={{ flex: 1, overflowY: "auto", minHeight: 0, padding: "12px 16px", display: "flex", flexDirection: "column", gap: 8 }}>
             {danmaku.map(item => item.isSystem ? (
               <div key={item.id} style={{ alignSelf: "center", fontSize: 12, color: "var(--c-text)", textAlign: "center", lineHeight: 1.6 }}>{item.text}</div>
             ) : (
               <div key={item.id} style={{ fontSize: 13, lineHeight: 1.6, color: "var(--c-text-title)", wordBreak: "break-word" }}>
-                <span style={{ fontWeight: 600, marginRight: 6, color: item.isMe || item.name === character.name ? "var(--c-icon-active)" : "var(--c-text)" }}>{item.name}</span>
+                <span style={{ fontWeight: 600, marginRight: 6, color: danmakuNameColor(item, character.name) }}>{item.name}</span>
                 {item.text}
               </div>
             ))}
           </div>
 
-          {panel === "gift" ? (
-            <div style={{ flexShrink: 0, padding: "12px 16px", background: "var(--c-panel)", borderTop: "0.5px solid var(--c-panel-border)" }}>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8 }}>
-                {LIVE_GIFTS.map(gift => (
-                  <button key={gift.id} type="button" className="ui-btn ui-btn-outline" style={{ flexDirection: "column", gap: 2, padding: "10px 4px" }} onClick={() => sendGift(gift.id)}>
-                    <span style={{ fontSize: 13 }}>{gift.name}</span>
-                    <span style={{ fontSize: 11, color: "var(--c-text)", fontWeight: 400 }}>{gift.price} 金币</span>
-                  </button>
-                ))}
-              </div>
+          <div style={{ flexShrink: 0, padding: "9px 12px 7px", background: "rgba(255, 252, 250, 0.98)", borderTop: "0.5px solid var(--c-panel-border)" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 5, padding: "0 4px 7px", fontSize: 12, fontWeight: 650, color: "#8a6a76" }}>
+              <Gift size={14} strokeWidth={1.6} color="#df7f9c" /> 送礼物
+              <span style={{ marginLeft: "auto", fontWeight: 400, color: "var(--c-text)" }}>点一下就送出</span>
             </div>
-          ) : null}
+            <div style={{ display: "flex", gap: 6, overflowX: "auto", padding: "1px 2px 3px", scrollbarWidth: "none" }}>
+              {LIVE_GIFTS.map(gift => (
+                <button
+                  key={gift.id}
+                  type="button"
+                  onClick={() => sendGift(gift.id)}
+                  style={{ flex: "0 0 54px", display: "flex", flexDirection: "column", alignItems: "center", gap: 1, padding: "7px 2px 6px", border: "0.5px solid rgba(232, 196, 208, 0.72)", borderRadius: 14, background: "linear-gradient(180deg, #fff, #fff8fa)", color: "var(--c-text-title)", cursor: "pointer" }}
+                >
+                  <span style={{ fontSize: 20, lineHeight: 1.15 }}>{gift.icon}</span>
+                  <span style={{ fontSize: 11.5, fontWeight: 600, lineHeight: 1.25 }}>{gift.name}</span>
+                  <span style={{ fontSize: 10.5, color: "var(--c-text)", lineHeight: 1.25, fontVariantNumeric: "tabular-nums" }}>{gift.price} 金币</span>
+                </button>
+              ))}
+            </div>
+          </div>
           {panel === "captain" ? (
             <div style={{ flexShrink: 0, padding: "12px 16px", background: "var(--c-panel)", borderTop: "0.5px solid var(--c-panel-border)", display: "flex", flexDirection: "column", gap: 10, maxHeight: "45%", overflowY: "auto" }}>
               {CAPTAIN_TIERS.map(tier => (
@@ -551,9 +624,6 @@ export function LivestreamApp({ onClose }: { onClose: () => void }) {
           <div style={{ flexShrink: 0, display: "flex", alignItems: "center", gap: 4, padding: "8px 12px 0", background: "var(--c-panel)" }}>
             <button type="button" className="ui-btn ui-btn-ghost" style={{ padding: "8px 10px" }} onClick={() => setLikes(l => l + 1)}>
               <Heart size={16} strokeWidth={1.5} color="#df7f9c" fill={likes > 0 ? "rgba(237, 147, 173, 0.35)" : "none"} /> {likes}
-            </button>
-            <button type="button" className={panel === "gift" ? "ui-btn ui-btn-soft-action" : "ui-btn ui-btn-ghost"} style={{ padding: "8px 10px" }} onClick={() => setPanel(panel === "gift" ? null : "gift")}>
-              <Gift size={16} strokeWidth={1.5} color="#d99a68" /> 礼物
             </button>
             <button type="button" className={panel === "captain" ? "ui-btn ui-btn-soft-action" : "ui-btn ui-btn-ghost"} style={{ padding: "8px 10px" }} onClick={() => setPanel(panel === "captain" ? null : "captain")}>
               <Crown size={16} strokeWidth={1.5} color="#c9a45c" /> 舰长
