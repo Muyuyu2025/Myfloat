@@ -594,8 +594,8 @@ export function LivestreamApp({ onClose }: { onClose: () => void }) {
                 <div key={tier.id} style={{ display: "flex", alignItems: "center", gap: 12 }}>
                   <span className="menu-icon" style={{ color: tier.color }}><Crown size={20} strokeWidth={1.5} /></span>
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 14, fontWeight: 600, color: "var(--c-text-title)" }}>{tier.name}</div>
-                    <div style={{ fontSize: 12, color: "var(--c-text)", marginTop: 2 }}>专属弹幕颜色 · 进场横幅 · 专属表情包 · {tier.days} 天</div>
+                    <div style={{ fontSize: 14, fontWeight: 600, color: "var(--c-text-title)" }}>{tier.name} · {tier.days} 天</div>
+                    <div style={{ fontSize: 12, color: "var(--c-text)", marginTop: 2 }}>弹幕颜色 · 进场横幅 · 表情包</div>
                   </div>
                   <button type="button" className="ui-btn ui-btn-primary" style={{ padding: "8px 14px", flexShrink: 0 }} onClick={() => openCaptain(tier.id)}>
                     {tier.price} 金币开通
