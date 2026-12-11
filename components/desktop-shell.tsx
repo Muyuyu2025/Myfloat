@@ -43,7 +43,6 @@ import { hydrateMomentsStorage } from "@/lib/moments-storage";
 import { hydrateSettingsDb } from "@/lib/settings-db";
 import { hydrateCheckPhoneStorage } from "@/lib/checkphone-storage";
 import {
-  BUILTIN_ICON_IMAGES,
   DOCK_DEFAULT,
   ICONS,
   PAGE_1_DEFAULT,
@@ -2090,7 +2089,7 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets }: Deskto
     const customUrl = meta.customApp && customAppIconStyles[meta.customApp.id] !== "global"
       ? meta.customApp.iconDataUrl ?? null
       : null;
-    const imageUrl = skinUrl || customUrl || (!meta.customApp ? BUILTIN_ICON_IMAGES[meta.id as IconId] ?? null : null);
+    const imageUrl = skinUrl || customUrl;
     return (
       <span key={memberId} className="folder-mini" aria-hidden>
         {imageUrl ? (
@@ -4491,7 +4490,7 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#121110;color:rgb
                               const customIconUrl = customApp && customAppIconStyles[customApp.id] !== "global"
                                 ? customApp.iconDataUrl ?? null
                                 : null;
-                              const iconImageUrl = iconSkinUrl || customIconUrl || (builtinIconId ? BUILTIN_ICON_IMAGES[builtinIconId] ?? null : null);
+                              const iconImageUrl = iconSkinUrl || customIconUrl;
                               const hasImageIcon = Boolean(iconImageUrl);
                               // 聊天图标右上角不显示未读红点（用户偏好）：未读只在聊天会话列表内以红点展示
                               const badgeCount = customApp ? customAppBadges[customApp.id] ?? 0 : 0;
@@ -4601,7 +4600,7 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#121110;color:rgb
                     const customIconUrl = customApp && customAppIconStyles[customApp.id] !== "global"
                       ? customApp.iconDataUrl ?? null
                       : null;
-                    const iconImageUrl = iconSkinUrl || customIconUrl || (builtinIconId ? BUILTIN_ICON_IMAGES[builtinIconId] ?? null : null);
+                    const iconImageUrl = iconSkinUrl || customIconUrl;
                     const hasImageIcon = Boolean(iconImageUrl);
                     const isDragging = dragItem?.type === "icon" && dragItem.id === iconId;
                     return (

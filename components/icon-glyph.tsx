@@ -64,7 +64,6 @@ const MDI_PATHS: Record<IconId, string> = {
   resources: mdiDatabase,
   resource_hub: mdiStorefrontOutline,
   characters: mdiAccount,
-  // 桌面实际渲染改用精致吉祥物图片（见 lib/desktop-config.ts 的 BUILTIN_ICON_IMAGES），这里只作兜底/类型补全。
   date: mdiHeart,
   livestream: mdiBroadcast,
   gacha: mdiGift,

@@ -1,10 +1,10 @@
 // components/date/date-app.tsx
 // 约会 App：邀约（好感度 ≥50 才同意，10% 概率“今天有事”拒绝；被拒该角色冷却 1 天）→
 // 选地点 + 选衣服 → 聊天约会（随机触发 2 个剧情事件，3 选 1）→ 结算（好感/金币/结尾/手记）。
-// 视觉：与小团子吉祥物同一套粉白粉彩设计语言（styles/cute-apps.css）。
+// 视觉：与小手机其他自带 App 一致的默认长相（PageShell + menu-group/g-card/ui-btn 等默认组件）。
 import { useEffect, useRef, useState } from "react";
-import { ChevronLeft, Coins, Heart, MapPin, Shirt, Sparkles, Clock, Send, Check } from "lucide-react";
-import { DATE_ICON } from "@/lib/cute-icon-images";
+import { Coins, Heart, MapPin, Shirt, Sparkles, Send, Check } from "lucide-react";
+import { PageShell } from "@/components/ui/page-shell";
 import { loadCharacters } from "@/lib/character-storage";
 import type { Character } from "@/lib/character-types";
 import { getAffection, changeAffection } from "@/lib/affection-storage";
@@ -29,25 +29,6 @@ const DATE_GIFTS = [
   { id: "cake", name: "蛋糕", price: 30, affection: 2 },
   { id: "necklace", name: "项链", price: 120, affection: 4 },
 ];
-
-/* 纯视觉映射：地点小图标 / 礼物小图标 / 衣服颜色色卡 */
-const SPOT_EMOJI: Record<string, string> = {
-  cafe: "☕",
-  festival: "🎆",
-  beach: "🌅",
-  christmas: "🎄",
-};
-const DATE_GIFT_EMOJI: Record<string, string> = {
-  rose: "🌹",
-  cake: "🍰",
-  necklace: "📿",
-};
-const OUTFIT_COLOR_SWATCH: Record<string, string> = {
-  "月白": "#f3ead8",
-  "樱粉": "#ffb3c6",
-  "墨青": "#2f5d5a",
-  "经典": "#ffd6e7",
-};
 
 type View = "home" | "setup" | "date" | "settle";
 type ChatLine = { role: "user" | "assistant" | "event"; content: string };
@@ -337,226 +318,110 @@ export function DateApp({ onClose }: { onClose: () => void }) {
   const ownedOutfits = character ? getOwnedOutfitsForCharacter(character) : [];
   const sadStyle = character ? getSadStyle(character) : "emo";
 
+  const coinBadge = (
+    <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 13, color: "var(--c-text-title)", fontVariantNumeric: "tabular-nums" }}>
+      <Coins size={15} strokeWidth={1.5} /> {coins}
+    </span>
+  );
+
   return (
-    <div className="ca-app ca-app--date">
-      <header className="ca-header">
-        <button type="button" aria-label="返回" className="ca-back" onClick={() => (view === "home" ? onClose() : view === "settle" ? setView("home") : view === "date" ? endDate() : setView("home"))}>
-          <ChevronLeft size={21} strokeWidth={2.6} />
-        </button>
-        <img src={DATE_ICON} alt="约会" className="ca-header-mascot" draggable={false} />
-        <div className="ca-header-title">
-          <strong>{view === "date" && character ? `和${character.name}约会` : "约会"}</strong>
-          <div className="ca-header-sub">
-            {view === "date" && spot ? `${spot.name} · ${spot.vibe}` : "和喜欢的人去约会吧"}
-          </div>
-        </div>
-        <span className="ca-coin-pill">
-          <Coins size={15} /> {coins}
-        </span>
-      </header>
-
-      {notice ? <div className="ca-notice">{notice}</div> : null}
-
-      {view === "home" ? (
-        <div className="ca-scroll ca-min-home ca-min-home--date">
-          <div className="ca-min-protagonist ca-min-protagonist--date">
-            <img src={DATE_ICON} alt="情书信封" className="ca-min-mascot ca-min-mascot--date" draggable={false} />
-            <div className="ca-min-title">想约谁？</div>
-            <div className="ca-min-subtitle">好感度到 50，TA 才会答应；被拒绝的话，1 天内不能再约 TA。</div>
-          </div>
-
-          {characters.length === 0 ? (
-            <div className="ca-min-empty">还没有角色，先去“角色”页创建一个角色，再回来约会吧。</div>
-          ) : (
-            <div className="ca-min-list ca-min-character-list">
-              {characters.map(char => {
-                const affection = getAffection(char.id);
-                const remaining = getInviteCooldownRemainingMs(char.id);
-                return (
-                  <div key={char.id} className="ca-min-character-row">
-                    {char.avatar ? (
-                      <img src={char.avatar} alt={char.name} className="ca-min-avatar" />
-                    ) : (
-                      <span className="ca-min-avatar ca-min-avatar--fallback">{char.name.slice(0, 1)}</span>
-                    )}
-                    <div className="ca-min-character-main">
-                      <div className="ca-min-character-name">{char.name}</div>
-                      <div className="ca-min-affection">
-                        <span className="ca-min-affection-track"><span style={{ width: `${affection}%` }} /></span>
-                        <span>{affection}</span>
-                      </div>
-                      {remaining > 0 ? <div className="ca-min-cooldown">冷却中，{formatCooldown(remaining)}后才能再约</div> : null}
-                    </div>
-                    <button type="button" className="ca-min-invite" onClick={() => invite(char)} disabled={remaining > 0}>邀约</button>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-
-          {history.length > 0 ? (
-            <div className="ca-min-section">
-              <h3 className="ca-min-section-title">约会记录</h3>
-              <div className="ca-min-list">
-                {history.map(entry => (
-                  <div key={entry.id} className="ca-min-list-row">
-                    <span>和{entry.characterName}的约会 · {entry.rounds} 轮{entry.endingUnlocked ? " · 已解锁结尾" : ""}</span>
-                    <span className="ca-min-muted">+{entry.affectionDelta} 好感</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          ) : null}
-        </div>
-      ) : null}
-
-      {view === "setup" && character ? (
-        <div className="ca-scroll ca-min-page">
-          <div className="ca-min-page-head">
-            {character.avatar ? <img src={character.avatar} alt={character.name} className="ca-min-avatar ca-min-avatar--large" /> : <span className="ca-min-avatar ca-min-avatar--fallback ca-min-avatar--large">{character.name.slice(0, 1)}</span>}
-            <div className="ca-min-page-title">{character.name} 答应了</div>
-            <div className="ca-min-page-sub">选个地方，再挑一身衣服，就可以出发了。</div>
-          </div>
-
-          <div>
-            <h3 className="ca-section-title"><MapPin size={14} /> 约会地点</h3>
-            <div className="ca-spot-grid">
-              {DATE_SPOTS.map(item => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setSpotId(item.id)}
-                  className={`ca-spot-card ca-spot--${item.id}${spotId === item.id ? " ca-spot-card--selected" : ""}`}
-                >
-                  <div className="ca-spot-head">
-                    <span className="ca-spot-emoji">{SPOT_EMOJI[item.id] ?? "💗"}</span>
-                    {spotId === item.id ? <span className="ca-spot-check"><Check size={13} strokeWidth={3.2} /></span> : null}
-                  </div>
-                  <div className="ca-spot-body">
-                    <div className="ca-spot-name">{item.name}</div>
-                    <span className="ca-spot-vibe">{item.vibe}</span>
-                    <div className="ca-spot-meta">
-                      基础好感 <b>+{item.baseAffection}</b>
-                      <br />绝配{item.bestOutfitName}
-                    </div>
-                  </div>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div>
-            <h3 className="ca-section-title"><Shirt size={14} /> 选衣服（{character.name}的衣柜）</h3>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-              {ownedOutfits.map(instanceId => {
-                const resolved = resolveOutfitInstance(instanceId);
-                if (!resolved) return null;
-                const selected = outfitId === instanceId;
-                return (
-                  <button
-                    key={instanceId}
-                    type="button"
-                    onClick={() => setOutfitId(instanceId)}
-                    className={`ca-chip ca-outfit-chip${selected ? " ca-chip--selected" : ""}`}
-                  >
-                    <span className="ca-outfit-dot" style={{ background: OUTFIT_COLOR_SWATCH[resolved.color] ?? "#ffc2d4" }} />
-                    {resolved.name} · {resolved.color}
-                    {spot && resolved.name === spot.bestOutfitName ? <span className="ca-outfit-star">★绝配</span> : null}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <button type="button" onClick={startDate} className="ca-btn ca-btn--primary ca-btn--block">
-            <Heart size={17} fill="currentColor" /> 开始约会
-          </button>
-        </div>
-      ) : null}
-
+    <PageShell
+      title={view === "date" && character ? `和${character.name}约会` : "约会"}
+      onBack={() => (view === "home" ? onClose() : view === "date" ? endDate() : setView("home"))}
+      rightAction={coinBadge}
+    >
       {view === "date" && character && spot ? (
-        <div style={{ flex: 1, display: "flex", flexDirection: "column", minHeight: 0, position: "relative" }}>
+        <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0, position: "relative" }}>
+          {notice ? <div style={{ padding: "8px 16px 0" }}><div className="g-card" style={{ padding: "10px 14px", fontSize: 12.5, color: "var(--c-text-title)" }}>{notice}</div></div> : null}
           {!bound ? (
-            <div className="ca-bind-tip">
+            <div style={{ padding: "8px 16px 0", fontSize: 12, lineHeight: 1.6, color: "var(--c-text)" }}>
               还没绑定 API，去 设置 → 绑定管理 → 约会 绑定。没绑定时，TA 会用写好的台词和你约会。
             </div>
           ) : null}
-          <div className="ca-date-status">
-            <Heart size={14} color="#e0789a" fill="#e0789a" />
-            <span>好感度 <b style={{ color: "#b84f74" }}>{getAffection(character.id)}</b></span>
-            {sad ? (
-              <span className="ca-sad-chip">
-                TA 有点难过（{sadStyle === "emo" ? "emo 中" : "冷淡中"}）
-              </span>
-            ) : null}
+          <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 16px", fontSize: 12.5, color: "var(--c-text)" }}>
+            <span>{spot.name} · {spot.vibe}</span>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+              <Heart size={13} strokeWidth={1.5} /> 好感度 {getAffection(character.id)}
+            </span>
+            {sad ? <span className="ui-badge" data-variant="warning">TA 有点难过（{sadStyle === "emo" ? "emo 中" : "冷淡中"}）</span> : null}
             <span style={{ marginLeft: "auto", fontVariantNumeric: "tabular-nums" }}>{rounds} 轮</span>
           </div>
-          <div ref={scrollRef} className="ca-chat-scroll">
+          <div ref={scrollRef} style={{ flex: 1, overflowY: "auto", minHeight: 0, padding: "4px 16px 12px", display: "flex", flexDirection: "column", gap: 10 }}>
             {lines.map((line, i) => line.role === "event" ? (
-              <div key={i} className="ca-event-line">{line.content}</div>
+              <div key={i} style={{ alignSelf: "center", fontSize: 12, color: "var(--c-text)", textAlign: "center", lineHeight: 1.6, padding: "2px 12px" }}>{line.content}</div>
             ) : (
-              <div key={i} className={`ca-msg-row${line.role === "user" ? " ca-msg-row--user" : ""}`}>
+              <div key={i} style={{ display: "flex", gap: 8, alignItems: "flex-end", flexDirection: line.role === "user" ? "row-reverse" : "row" }}>
                 {line.role === "assistant" ? (
                   character.avatar ? (
-                    <img src={character.avatar} alt={character.name} className="ca-avatar" style={{ width: 34, height: 34 }} />
+                    <img src={character.avatar} alt={character.name} style={{ width: 34, height: 34, borderRadius: "50%", objectFit: "cover", flexShrink: 0 }} />
                   ) : (
-                    <span className="ca-avatar-fallback" style={{ width: 34, height: 34, fontSize: 15 }}>{character.name.slice(0, 1)}</span>
+                    <span className="ui-avatar" style={{ width: 34, height: 34, fontSize: 14, flexShrink: 0 }}>{character.name.slice(0, 1)}</span>
                   )
                 ) : null}
-                <div className={`ca-bubble ${line.role === "user" ? "ca-bubble--user" : "ca-bubble--assistant"}`}>{line.content}</div>
+                <div style={{
+                  maxWidth: "75%",
+                  padding: "9px 13px",
+                  borderRadius: 16,
+                  fontSize: 14,
+                  lineHeight: 1.6,
+                  color: "var(--c-text-title)",
+                  background: line.role === "user" ? "var(--c-bubble-self)" : "var(--c-bubble-other)",
+                  boxShadow: "0 2px 6px rgba(0,0,0,0.02)",
+                  whiteSpace: "pre-wrap",
+                  wordBreak: "break-word",
+                }}>{line.content}</div>
               </div>
             ))}
             {sending ? (
-              <div className="ca-msg-row">
+              <div style={{ display: "flex", gap: 8, alignItems: "flex-end" }}>
                 {character.avatar ? (
-                  <img src={character.avatar} alt={character.name} className="ca-avatar" style={{ width: 34, height: 34 }} />
+                  <img src={character.avatar} alt={character.name} style={{ width: 34, height: 34, borderRadius: "50%", objectFit: "cover", flexShrink: 0 }} />
                 ) : (
-                  <span className="ca-avatar-fallback" style={{ width: 34, height: 34, fontSize: 15 }}>{character.name.slice(0, 1)}</span>
+                  <span className="ui-avatar" style={{ width: 34, height: 34, fontSize: 14, flexShrink: 0 }}>{character.name.slice(0, 1)}</span>
                 )}
-                <div className="ca-bubble ca-bubble--assistant ca-typing" aria-label={`${character.name}正在输入…`}>
-                  <span /><span /><span />
-                </div>
+                <div aria-label={`${character.name}正在输入…`} style={{ padding: "9px 13px", borderRadius: 16, fontSize: 14, color: "var(--c-text)", background: "var(--c-bubble-other)", boxShadow: "0 2px 6px rgba(0,0,0,0.02)" }}>…</div>
               </div>
             ) : null}
           </div>
-          <div className="ca-topic-row">
+          <div style={{ padding: "0 16px 8px", display: "flex", flexWrap: "wrap", gap: 8 }}>
             {spot.topics.map(topic => (
-              <button key={topic} type="button" className="ca-topic-chip" disabled={sending || !!activeEvent} onClick={() => void sendUserMessage(topic)}>{topic}</button>
+              <button key={topic} type="button" className="ui-chip" disabled={sending || !!activeEvent} onClick={() => void sendUserMessage(topic)}>{topic}</button>
             ))}
           </div>
-          <div className="ca-gift-row">
+          <div style={{ padding: "0 16px 8px", display: "flex", gap: 8 }}>
             {DATE_GIFTS.map(gift => (
-              <button key={gift.id} type="button" className="ca-date-gift" disabled={sending || !!activeEvent} onClick={() => sendGift(gift)}>
-                <span className="ca-date-gift-emoji">{DATE_GIFT_EMOJI[gift.id] ?? "🎁"}</span>
-                <span className="ca-date-gift-name">{gift.name}</span>
-                <span className="ca-date-gift-price">🪙{gift.price} · 好感 +{gift.affection}</span>
+              <button key={gift.id} type="button" className="ui-btn ui-btn-outline" style={{ flex: 1, padding: "8px 4px", fontSize: 12, flexDirection: "column", gap: 2 }} disabled={sending || !!activeEvent} onClick={() => sendGift(gift)}>
+                <span>{gift.name}</span>
+                <span style={{ fontSize: 11, color: "var(--c-text)", fontWeight: 400 }}>{gift.price} 金币 · 好感 +{gift.affection}</span>
               </button>
             ))}
           </div>
-          <div className="ca-composer">
+          <div style={{ padding: "8px 16px calc(12px + env(safe-area-inset-bottom, 0px))", display: "flex", gap: 8, alignItems: "center", background: "var(--c-panel)", borderTop: "0.5px solid var(--c-panel-border)" }}>
             <input
-              className="ca-input ca-input--pill"
+              className="ui-input"
+              style={{ flex: 1, borderRadius: 999 }}
               value={input}
               onChange={e => setInput(e.target.value)}
               onKeyDown={e => { if (e.key === "Enter") void sendUserMessage(input); }}
               placeholder="和 TA 说点什么…"
               disabled={sending || !!activeEvent}
             />
-            <button type="button" className="ca-send-btn" disabled={sending || !!activeEvent || !input.trim()} onClick={() => void sendUserMessage(input)}>
+            <button type="button" className="ui-btn ui-btn-primary" style={{ padding: "10px 16px" }} disabled={sending || !!activeEvent || !input.trim()} onClick={() => void sendUserMessage(input)}>
               <Send size={15} /> 发送
             </button>
-            <button type="button" className="ca-end-btn" onClick={endDate}>结束</button>
+            <button type="button" className="ui-btn ui-btn-ghost" style={{ padding: "10px 8px" }} onClick={endDate}>结束</button>
           </div>
           {activeEvent && !eventResult ? (
-            <div className="ca-modal-backdrop">
-              <div className="ca-modal">
-                <div className="ca-modal-kicker"><Sparkles size={17} /> 剧情事件：{activeEvent.title}</div>
-                <p className="ca-modal-text">{activeEvent.description}</p>
-                <div style={{ display: "flex", flexDirection: "column", gap: 9 }}>
+            <div className="modal-overlay">
+              <div className="modal-dialog" style={{ alignItems: "stretch", textAlign: "left" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 15, fontWeight: 600, color: "var(--c-text-title)" }}>
+                  <Sparkles size={16} strokeWidth={1.5} /> 剧情事件：{activeEvent.title}
+                </div>
+                <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.7, color: "var(--c-text)" }}>{activeEvent.description}</p>
+                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                   {activeEvent.options.map((option, optionIndex) => (
-                    <button key={option.label} type="button" className="ca-option-btn" onClick={() => chooseEventOption(option)}>
-                      <span className="ca-option-letter">{String.fromCharCode(65 + optionIndex)}</span>
-                      <span>{option.label}</span>
+                    <button key={option.label} type="button" className="ui-btn ui-btn-outline" style={{ justifyContent: "flex-start", textAlign: "left" }} onClick={() => chooseEventOption(option)}>
+                      {String.fromCharCode(65 + optionIndex)}. {option.label}
                     </button>
                   ))}
                 </div>
@@ -564,52 +429,174 @@ export function DateApp({ onClose }: { onClose: () => void }) {
             </div>
           ) : null}
           {eventResult ? (
-            <div className="ca-modal-backdrop">
-              <div className="ca-modal">
-                <div className={`ca-modal-result-title ${eventResult.option.sad ? "ca-modal-result-title--sad" : "ca-modal-result-title--good"}`}>
+            <div className="modal-overlay">
+              <div className="modal-dialog" style={{ alignItems: "stretch", textAlign: "left" }}>
+                <div style={{ fontSize: 15, fontWeight: 600, color: eventResult.option.sad ? "var(--c-warning)" : "var(--c-success)" }}>
                   {eventResult.option.sad ? "TA 有点难过了…" : `好感 +${eventResult.option.affection}`}
                 </div>
-                <p className="ca-modal-text">{eventResult.option.result}</p>
-                <button type="button" className="ca-btn ca-btn--primary ca-btn--block" onClick={closeEventResult}>继续约会</button>
+                <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.7, color: "var(--c-text)" }}>{eventResult.option.result}</p>
+                <button type="button" className="ui-btn ui-btn-primary" style={{ width: "100%" }} onClick={closeEventResult}>继续约会</button>
               </div>
             </div>
           ) : null}
         </div>
-      ) : null}
+      ) : (
+        <div className="page-menu" style={{ gap: 16, paddingBottom: 24 }}>
+          {notice ? <div className="g-card" style={{ padding: "10px 14px", fontSize: 12.5, color: "var(--c-text-title)" }}>{notice}</div> : null}
 
-      {view === "settle" && settle ? (
-        <div className="ca-scroll">
-          <div className="ca-settle-hero">
-            <img src={DATE_ICON} alt="情书信封" className="ca-min-settle-mascot" draggable={false} />
-            <div className="ca-settle-title">约会结束</div>
-            <div className="ca-settle-sub">和{settle.characterName}在{settle.spotName} · 聊了 {settle.rounds} 轮 · 送了 {settle.gifts} 次礼物</div>
-          </div>
-          <div className="ca-min-settle-list">
-            <div className="ca-row"><span className="ca-row-label">地点基础好感</span><span className="ca-row-value">+{settle.baseAffection}</span></div>
-            <div className="ca-row"><span className="ca-row-label">满 6 轮奖励</span><span className="ca-row-value">+{settle.roundsBonus}</span></div>
-            <div className="ca-row"><span className="ca-row-label">送礼好感</span><span className="ca-row-value">+{settle.giftAffection}</span></div>
-            <div className="ca-row"><span className="ca-row-label">剧情事件好感</span><span className="ca-row-value">+{settle.eventAffection}</span></div>
-            <div className="ca-row"><span className="ca-row-label">绝配服装</span><span className="ca-row-value">+{settle.outfitBonus}</span></div>
-            {settle.halved ? <div style={{ fontSize: 12, color: "#b08b97", padding: "3px 0" }}>今天第 2 次约 TA，好感减半</div> : null}
-            <div className="ca-row ca-row--total"><span>好感变化</span><span>+{settle.total}</span></div>
-            <div className="ca-row"><span className="ca-row-label" style={{ fontWeight: 700 }}>获得金币</span><span className="ca-row-value" style={{ color: "#9a6a00" }}>🪙{settle.coinsEarned}</span></div>
-          </div>
-          {settle.endingUnlocked ? (
-            <div className="ca-ending-card">
-              <span className="ca-sparkle" style={{ top: 12, right: 16, fontSize: 15, color: "#f0b429" }}>✦</span>
-              <div className="ca-ending-title"><Sparkles size={16} /> 解锁专属结尾「{settle.endingTitle}」</div>
-              <p className="ca-ending-text">{settle.endingText}</p>
-            </div>
-          ) : (
-            <div className="ca-empty" style={{ padding: "14px 16px", fontSize: 12.5 }}>
-              小提示：对话满 6 轮且这次好感 +6 以上，就能解锁这个地点的专属结尾。
-            </div>
-          )}
-          <div style={{ fontSize: 12, color: "#b08b97", textAlign: "center" }}>这次约会已经写进手记了。</div>
-          <button type="button" className="ca-btn ca-btn--primary ca-btn--block" onClick={() => { setCharacters(loadCharacters()); setView("home"); }}>返回</button>
+          {view === "home" ? (
+            <>
+              <div style={{ fontSize: 12.5, color: "var(--c-text)", lineHeight: 1.6, padding: "0 4px" }}>
+                好感度到 50，TA 才会答应；被拒绝的话，1 天内不能再约 TA。
+              </div>
+              {characters.length === 0 ? (
+                <div className="ui-empty"><p>还没有角色，先去“角色”页创建一个角色，再回来约会吧。</p></div>
+              ) : (
+                <div className="menu-group">
+                  {characters.map(char => {
+                    const affection = getAffection(char.id);
+                    const remaining = getInviteCooldownRemainingMs(char.id);
+                    return (
+                      <div key={char.id} className="menu-item" style={{ cursor: "default" }}>
+                        {char.avatar ? (
+                          <img src={char.avatar} alt={char.name} style={{ width: 40, height: 40, borderRadius: "50%", objectFit: "cover", flexShrink: 0 }} />
+                        ) : (
+                          <span className="ui-avatar" style={{ width: 40, height: 40, fontSize: 16, flexShrink: 0 }}>{char.name.slice(0, 1)}</span>
+                        )}
+                        <span className="menu-label-group">
+                          <span className="menu-label">{char.name}</span>
+                          <span className="menu-desc" style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                            <span style={{ display: "inline-block", width: 90, height: 4, borderRadius: 999, background: "var(--c-input)", overflow: "hidden" }}>
+                              <span style={{ display: "block", width: `${affection}%`, height: "100%", background: "var(--c-icon-active)", borderRadius: 999 }} />
+                            </span>
+                            好感 {affection}
+                          </span>
+                          {remaining > 0 ? <span className="menu-desc">冷却中，{formatCooldown(remaining)}后才能再约</span> : null}
+                        </span>
+                        <button type="button" className="ui-btn ui-btn-soft-action" style={{ padding: "8px 16px" }} disabled={remaining > 0} onClick={() => invite(char)}>邀约</button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+              {history.length > 0 ? (
+                <div>
+                  <p className="card-section-label" style={{ margin: "0 4px 8px" }}>约会记录</p>
+                  <div className="menu-group">
+                    {history.map(entry => (
+                      <div key={entry.id} className="menu-item" style={{ cursor: "default" }}>
+                        <span className="menu-label-group">
+                          <span className="menu-label">和{entry.characterName}的约会</span>
+                          <span className="menu-desc">{entry.rounds} 轮{entry.endingUnlocked ? " · 已解锁结尾" : ""}</span>
+                        </span>
+                        <span className="menu-right" style={{ fontSize: 12 }}>+{entry.affectionDelta} 好感</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+            </>
+          ) : null}
+
+          {view === "setup" && character ? (
+            <>
+              <div className="g-card" style={{ flexDirection: "row", alignItems: "center" }}>
+                {character.avatar ? (
+                  <img src={character.avatar} alt={character.name} style={{ width: 44, height: 44, borderRadius: "50%", objectFit: "cover", flexShrink: 0 }} />
+                ) : (
+                  <span className="ui-avatar" style={{ width: 44, height: 44, fontSize: 18, flexShrink: 0 }}>{character.name.slice(0, 1)}</span>
+                )}
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: 15, fontWeight: 600, color: "var(--c-text-title)" }}>{character.name} 答应了</div>
+                  <div style={{ fontSize: 12.5, color: "var(--c-text)", marginTop: 2 }}>选个地方，再挑一身衣服，就可以出发了。</div>
+                </div>
+              </div>
+
+              <div>
+                <p className="card-section-label" style={{ margin: "0 4px 8px" }}>约会地点</p>
+                <div className="menu-group">
+                  {DATE_SPOTS.map(item => (
+                    <button key={item.id} type="button" className="menu-item" onClick={() => setSpotId(item.id)}>
+                      <span className="menu-icon" style={{ color: "var(--c-icon-active)" }}><MapPin size={20} strokeWidth={1.5} /></span>
+                      <span className="menu-label-group">
+                        <span className="menu-label">{item.name}</span>
+                        <span className="menu-desc">{item.vibe} · 基础好感 +{item.baseAffection} · 绝配{item.bestOutfitName}</span>
+                      </span>
+                      <span className="menu-right">{spotId === item.id ? <Check size={18} color="var(--c-icon-active)" /> : null}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <p className="card-section-label" style={{ margin: "0 4px 8px" }}>选衣服（{character.name}的衣柜）</p>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 8, padding: "0 4px" }}>
+                  {ownedOutfits.map(instanceId => {
+                    const resolved = resolveOutfitInstance(instanceId);
+                    if (!resolved) return null;
+                    const selected = outfitId === instanceId;
+                    return (
+                      <button key={instanceId} type="button" className="ui-chip" data-selected={selected ? "" : undefined} onClick={() => setOutfitId(instanceId)}>
+                        <Shirt size={13} strokeWidth={1.5} />
+                        {resolved.name} · {resolved.color}
+                        {spot && resolved.name === spot.bestOutfitName ? " ★绝配" : ""}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <button type="button" className="ui-btn ui-btn-primary" style={{ width: "100%" }} onClick={startDate}>
+                <Heart size={16} strokeWidth={1.5} /> 开始约会
+              </button>
+            </>
+          ) : null}
+
+          {view === "settle" && settle ? (
+            <>
+              <div className="g-card" style={{ alignItems: "center", textAlign: "center", padding: "24px 16px" }}>
+                <div style={{ fontSize: 17, fontWeight: 600, color: "var(--c-text-title)" }}>约会结束</div>
+                <div style={{ fontSize: 12.5, color: "var(--c-text)", lineHeight: 1.6 }}>
+                  和{settle.characterName}在{settle.spotName} · 聊了 {settle.rounds} 轮 · 送了 {settle.gifts} 次礼物
+                </div>
+              </div>
+              <div className="menu-group">
+                <div className="menu-item" style={{ cursor: "default" }}><span className="menu-label-group"><span className="menu-label">地点基础好感</span></span><span className="menu-right">+{settle.baseAffection}</span></div>
+                <div className="menu-item" style={{ cursor: "default" }}><span className="menu-label-group"><span className="menu-label">满 6 轮奖励</span></span><span className="menu-right">+{settle.roundsBonus}</span></div>
+                <div className="menu-item" style={{ cursor: "default" }}><span className="menu-label-group"><span className="menu-label">送礼好感</span></span><span className="menu-right">+{settle.giftAffection}</span></div>
+                <div className="menu-item" style={{ cursor: "default" }}><span className="menu-label-group"><span className="menu-label">剧情事件好感</span></span><span className="menu-right">+{settle.eventAffection}</span></div>
+                <div className="menu-item" style={{ cursor: "default" }}><span className="menu-label-group"><span className="menu-label">绝配服装</span></span><span className="menu-right">+{settle.outfitBonus}</span></div>
+                {settle.halved ? (
+                  <div className="menu-item" style={{ cursor: "default" }}><span className="menu-label-group"><span className="menu-desc">今天第 2 次约 TA，好感减半</span></span></div>
+                ) : null}
+                <div className="menu-item" style={{ cursor: "default" }}>
+                  <span className="menu-label-group"><span className="menu-label" style={{ fontWeight: 600 }}>好感变化</span></span>
+                  <span className="menu-right" style={{ fontWeight: 600, color: "var(--c-text-title)" }}>+{settle.total}</span>
+                </div>
+                <div className="menu-item" style={{ cursor: "default" }}>
+                  <span className="menu-label-group"><span className="menu-label" style={{ fontWeight: 600 }}>获得金币</span></span>
+                  <span className="menu-right" style={{ fontWeight: 600, color: "var(--c-text-title)" }}>{settle.coinsEarned}</span>
+                </div>
+              </div>
+              {settle.endingUnlocked ? (
+                <div className="g-card">
+                  <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 15, fontWeight: 600, color: "var(--c-text-title)" }}>
+                    <Sparkles size={16} strokeWidth={1.5} /> 解锁专属结尾「{settle.endingTitle}」
+                  </div>
+                  <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.8, color: "var(--c-text)" }}>{settle.endingText}</p>
+                </div>
+              ) : (
+                <div style={{ fontSize: 12.5, color: "var(--c-text)", lineHeight: 1.6, padding: "0 4px" }}>
+                  小提示：对话满 6 轮且这次好感 +6 以上，就能解锁这个地点的专属结尾。
+                </div>
+              )}
+              <div style={{ fontSize: 12, color: "var(--c-text)", textAlign: "center" }}>这次约会已经写进手记了。</div>
+              <button type="button" className="ui-btn ui-btn-primary" style={{ width: "100%" }} onClick={() => { setCharacters(loadCharacters()); setView("home"); }}>返回</button>
+            </>
+          ) : null}
         </div>
-      ) : null}
-    </div>
+      )}
+    </PageShell>
   );
 }
 

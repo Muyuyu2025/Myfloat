@@ -1,10 +1,10 @@
 // components/gacha/gacha-app.tsx
 // 抽卡 App：星级按恋与深空（3 星／4 星／5 星），卡分角色卡和衣服卡，
 // 每张卡都有恋爱剧情（恋与制作人式），纯文字版和选项版两种模式都保留、用户自选。
-// 视觉身份：扭蛋机，薰衣草紫 + 金色星光（styles/cute-apps.css）。
+// 视觉：与小手机其他自带 App 一致的默认长相（PageShell + menu-group/g-card/ui-btn 等默认组件）。
 import { useEffect, useState } from "react";
-import { ChevronLeft, Coins, BookOpen, Check } from "lucide-react";
-import { GACHA_ICON } from "@/lib/cute-icon-images";
+import { Coins, BookOpen, Check, ChevronRight, Gift, Layers, Shirt } from "lucide-react";
+import { PageShell } from "@/components/ui/page-shell";
 import { loadCharacters, createCharacter, saveCharacters } from "@/lib/character-storage";
 import type { Character } from "@/lib/character-types";
 import { changeAffection } from "@/lib/affection-storage";
@@ -73,7 +73,7 @@ function Stars({ rarity }: { rarity: GachaRarity }) {
   return (
     <>
       <span>{"★".repeat(rarity)}</span>
-      {rarity < 5 ? <span className="ca-stars-empty">{"☆".repeat(5 - rarity)}</span> : null}
+      {rarity < 5 ? <span style={{ opacity: 0.28 }}>{"☆".repeat(5 - rarity)}</span> : null}
     </>
   );
 }
@@ -270,288 +270,318 @@ export function GachaApp({ onClose }: { onClose: () => void }) {
   const ownCharacters = characters.filter(isOwnCharacter);
   const ownOutfitCards = getOwnOutfitCards(ownCharacters);
 
+  const coinBadge = (
+    <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 13, color: "var(--c-text-title)", fontVariantNumeric: "tabular-nums" }}>
+      <Coins size={15} strokeWidth={1.5} /> {coins}
+    </span>
+  );
+
   return (
-    <div className="ca-app ca-app--gacha">
-      <header className="ca-header">
-        <button type="button" aria-label="返回" className="ca-back" onClick={() => (view === "home" ? onClose() : view === "reveal" ? setView("home") : view === "story" ? setView("home") : setView("home"))}>
-          <ChevronLeft size={21} strokeWidth={2.6} />
-        </button>
-        <img src={GACHA_ICON} alt="扭蛋机" className="ca-header-mascot" draggable={false} />
-        <div className="ca-header-title">
-          <strong>抽卡</strong>
-          <div className="ca-header-sub">角色池 · 服装池 · 都有恋爱剧情</div>
-        </div>
-        <span className="ca-coin-pill">
-          <Coins size={15} /> {coins}
-        </span>
-      </header>
+    <PageShell
+      title="抽卡"
+      onBack={() => (view === "home" ? onClose() : setView("home"))}
+      rightAction={coinBadge}
+    >
+      <div className="page-menu" style={{ gap: 16, paddingBottom: 24 }}>
+        {notice ? <div className="g-card" style={{ padding: "10px 14px", fontSize: 12.5, color: "var(--c-text-title)" }}>{notice}</div> : null}
 
-      {notice ? <div className="ca-notice">{notice}</div> : null}
-
-      {view === "home" ? (
-        <div className="ca-scroll ca-min-home ca-min-home--gacha">
-          <div className="ca-min-tabs" aria-label="选择卡池">
-            <button type="button" onClick={() => setPool("role")} className={pool === "role" ? "ca-min-tab ca-min-tab--active" : "ca-min-tab"}>角色池</button>
-            <button type="button" onClick={() => setPool("outfit")} className={pool === "outfit" ? "ca-min-tab ca-min-tab--active" : "ca-min-tab"}>服装池</button>
-          </div>
-
-          <div className="ca-min-protagonist">
-            <img src={GACHA_ICON} alt="扭蛋机" className="ca-min-mascot ca-min-mascot--gacha" draggable={false} />
-            <div className="ca-min-title">摇一摇扭蛋机</div>
-            <div className="ca-min-subtitle">把好运和可爱，装进口袋里</div>
-          </div>
-
-          <div className="ca-min-draw-actions">
-            <button type="button" disabled={coins < GACHA_SINGLE_COST} onClick={() => doDraw(1)} className="ca-min-draw ca-min-draw--single">
-              单抽 <span>{GACHA_SINGLE_COST} 金币</span>
-            </button>
-            <button type="button" disabled={coins < GACHA_TEN_COST} onClick={() => doDraw(10)} className="ca-min-draw ca-min-draw--ten">
-              十连 <span>{GACHA_TEN_COST} 金币</span>
-            </button>
-          </div>
-          {coins < GACHA_SINGLE_COST ? <div className="ca-min-warning">金币不足，去约会或直播赚金币。</div> : null}
-          <div className="ca-min-meta">
-            {coins} 金币 · {pool === "role" ? `角色池保底 ${pity.pityRole}/${GACHA_PITY_ROLE}` : `服装池保底 ${pity.pityOutfit}/${GACHA_PITY_OUTFIT}`}
-          </div>
-          {!dailyClaimed ? (
-            <button type="button" className="ca-min-text-link ca-min-daily" onClick={() => { const r = claimDailyBonus(); setDailyClaimed(true); setCoins(r.balance); setNotice(`领取了每日奖励 +200 金币！`); }}>
-              领取今日奖励 +200 金币
-            </button>
-          ) : null}
-          <div className="ca-min-links">
-            <button type="button" className="ca-min-text-link" onClick={() => setView("pool")}>看看池子</button>
-            <span aria-hidden="true">·</span>
-            <button type="button" className="ca-min-text-link" onClick={() => setView("collection")}>我的收藏</button>
-          </div>
-        </div>
-      ) : null}
-
-      {view === "pool" ? (
-        <div className="ca-scroll ca-min-page">
-          <div className="ca-min-page-head">
-            <div className="ca-min-page-title">看看池子</div>
-            <div className="ca-min-page-sub">{pool === "role" ? `12 名角色 + 你的 ${ownCharacters.length} 名` : `18 件衣服 + 你的 ${ownOutfitCards.length} 件`}</div>
-          </div>
-          <div className="ca-min-tabs" aria-label="选择卡池">
-            <button type="button" onClick={() => setPool("role")} className={pool === "role" ? "ca-min-tab ca-min-tab--active" : "ca-min-tab"}>角色池</button>
-            <button type="button" onClick={() => setPool("outfit")} className={pool === "outfit" ? "ca-min-tab ca-min-tab--active" : "ca-min-tab"}>服装池</button>
-          </div>
-          <div className="ca-min-list">
-            {pool === "role" ? (<>
-              {GACHA_CHARACTERS.map(card => (
-                <div key={card.id} className="ca-min-list-row">
-                  <span>{card.name}</span>
-                  <span className={`ca-stars ca-min-stars ca-min-stars--r${card.rarity}`}><Stars rarity={card.rarity} /></span>
-                </div>
-              ))}
-              {getOwnCharacterCards(ownCharacters).map(card => (
-                <div key={card.id} className="ca-min-list-row">
-                  <span>{card.name} <span className="ca-min-muted">你的</span></span>
-                  <span className={`ca-stars ca-min-stars ca-min-stars--r${card.rarity}`}><Stars rarity={card.rarity} /></span>
-                </div>
-              ))}
-            </>) : (<>
-              {GACHA_OUTFITS.map(card => (
-                <div key={card.id} className="ca-min-list-row">
-                  <span>{card.name} <span className="ca-min-muted">{getPoolCharacter(card.characterId)?.name}专属</span></span>
-                  <span className={`ca-stars ca-min-stars ca-min-stars--r${card.rarity}`}><Stars rarity={card.rarity} /></span>
-                </div>
-              ))}
-              {ownOutfitCards.map(card => (
-                <div key={card.id} className="ca-min-list-row">
-                  <span>{card.name}</span>
-                  <span className={`ca-stars ca-min-stars ca-min-stars--r${card.rarity}`}><Stars rarity={card.rarity} /></span>
-                </div>
-              ))}
-            </>)}
-          </div>
-          <div className="ca-min-note">
-            概率：3 星 70% · 4 星 27% · 5 星 3%。十连必出至少 1 张 4 星或以上；角色池 60 抽、服装池 50 抽保底 5 星，保底只针对 5 星。
-            你的角色卡统一算 4 星，抽到奖励好感 +5、一件专属衣服和专属恋爱剧情；你的衣服分日常装 3 星、约会装/节日装 4 星。
-            重复的卡返还金币（角色 3星30 / 4星100 / 5星300；衣服 3星20 / 4星60 / 5星200）。
-          </div>
-          {history.length > 0 ? (
-            <div className="ca-min-section">
-              <h3 className="ca-min-section-title">最近抽到的</h3>
-              <div className="ca-min-list">
-                {history.map(entry => (
-                  <div key={entry.id} className="ca-min-list-row">
-                    <span><span className="ca-stars ca-min-stars" style={{ color: RARITY_META[entry.rarity].color }}><Stars rarity={entry.rarity} /></span> {entry.itemName}</span>
-                    <span className="ca-min-muted">{entry.note ?? (entry.isNew ? "新" : `返还 ${entry.refundCoins} 金币`)}</span>
-                  </div>
-                ))}
+        {view === "home" ? (
+          <>
+            <div className="g-card">
+              <div style={{ display: "flex", gap: 8 }}>
+                <button type="button" className="ui-chip" data-selected={pool === "role" ? "" : undefined} onClick={() => setPool("role")}>角色池</button>
+                <button type="button" className="ui-chip" data-selected={pool === "outfit" ? "" : undefined} onClick={() => setPool("outfit")}>服装池</button>
               </div>
+              <div style={{ fontSize: 12.5, color: "var(--c-text)", lineHeight: 1.6 }}>
+                {pool === "role"
+                  ? `12 名角色 + 你的 ${ownCharacters.length} 名角色卡（统一 4 星）`
+                  : `18 件衣服 + 你的 ${ownOutfitCards.length} 件专属衣服`}
+                <br />
+                {coins} 金币 · {pool === "role" ? `角色池保底 ${pity.pityRole}/${GACHA_PITY_ROLE}` : `服装池保底 ${pity.pityOutfit}/${GACHA_PITY_OUTFIT}`}
+              </div>
+              <div style={{ display: "flex", gap: 10 }}>
+                <button type="button" className="ui-btn ui-btn-outline" style={{ flex: 1 }} disabled={coins < GACHA_SINGLE_COST} onClick={() => doDraw(1)}>
+                  单抽 · {GACHA_SINGLE_COST} 金币
+                </button>
+                <button type="button" className="ui-btn ui-btn-primary" style={{ flex: 1 }} disabled={coins < GACHA_TEN_COST} onClick={() => doDraw(10)}>
+                  十连 · {GACHA_TEN_COST} 金币
+                </button>
+              </div>
+              {coins < GACHA_SINGLE_COST ? <div style={{ fontSize: 12, color: "var(--c-danger)" }}>金币不足，去约会或直播赚金币。</div> : null}
             </div>
-          ) : null}
-        </div>
-      ) : null}
 
-      {view === "reveal" ? (
-        <div className="ca-scroll">
-          <div className={`ca-reveal-title${results.some(r => r.rarity === 5) ? " ca-reveal-title--legend" : ""}`}>
-            {results.some(r => r.rarity === 5) ? "金色传说 · 5 星" : "抽卡完成！"}
-          </div>
-          <div className={`ca-reveal-grid${results.length === 1 ? " ca-reveal-grid--single" : ""}`}>
-            {results.map((result, i) => {
-              const meta = RARITY_META[result.rarity];
-              return (
-                <div key={i} className={`ca-gacha-card ca-gacha-card--r${result.rarity}`} style={{ animationDelay: `${i * 90}ms` }}>
-                  {result.isNew ? <span className="ca-new-badge">NEW</span> : null}
-                  {result.rarity === 5 ? (<>
-                    <span className="ca-star-burst" style={{ left: "14%", top: 8, ["--bx" as string]: "-18px", ["--by" as string]: "-26px" }}>✦</span>
-                    <span className="ca-star-burst" style={{ right: "16%", top: 6, ["--bx" as string]: "16px", ["--by" as string]: "-30px", animationDelay: "0.1s" }}>⭐</span>
-                    <span className="ca-star-burst" style={{ left: "46%", top: 2, ["--bx" as string]: "2px", ["--by" as string]: "-36px", animationDelay: "0.18s" }}>✦</span>
-                  </>) : null}
-                  <div className={`ca-gacha-rarity ca-gacha-rarity--r${result.rarity}`}><Stars rarity={result.rarity} /> {meta.label}</div>
-                  {result.poolId === "role" && result.avatar ? (
-                    <img src={result.avatar} alt={result.itemName} className="ca-gacha-avatar" />
-                  ) : (
-                    <img src={GACHA_ICON} alt="扭蛋机" className="ca-gacha-mascot" draggable={false} />
-                  )}
-                  <div className="ca-gacha-name">{result.itemName}</div>
-                  <div className="ca-gacha-sub">
-                    {result.poolId === "outfit" ? `${result.characterName} · ${result.color}` : "角色卡"}
-                  </div>
-                  {result.isOwn && result.poolId === "role" ? (
-                    <div className="ca-gacha-note ca-gacha-note--own">抽到了你自己的 {result.characterName}！已解锁专属恋爱剧情</div>
-                  ) : null}
-                  {result.note ? (
-                    <div className="ca-gacha-note ca-gacha-note--new">{result.note}</div>
-                  ) : (
-                    <div className={`ca-gacha-note ${result.isNew ? "ca-gacha-note--new" : "ca-gacha-note--dup"}`}>
-                      {result.isNew ? "新卡！" : `已拥有，返还 ${result.refundCoins} 金币`}
+            <div className="menu-group">
+              {!dailyClaimed ? (
+                <button type="button" className="menu-item" onClick={() => { const r = claimDailyBonus(); setDailyClaimed(true); setCoins(r.balance); setNotice("领取了每日奖励 +200 金币！"); }}>
+                  <span className="menu-icon" style={{ color: "var(--c-warning)" }}><Gift size={20} strokeWidth={1.5} /></span>
+                  <span className="menu-label-group">
+                    <span className="menu-label">领取今日奖励</span>
+                    <span className="menu-desc">+200 金币，每天一次</span>
+                  </span>
+                  <span className="menu-right"><ChevronRight size={16} /></span>
+                </button>
+              ) : null}
+              <button type="button" className="menu-item" onClick={() => setView("pool")}>
+                <span className="menu-icon" style={{ color: "var(--c-icon-active)" }}><Layers size={20} strokeWidth={1.5} /></span>
+                <span className="menu-label-group">
+                  <span className="menu-label">看看池子</span>
+                  <span className="menu-desc">角色 / 服装一览、概率与保底</span>
+                </span>
+                <span className="menu-right"><ChevronRight size={16} /></span>
+              </button>
+              <button type="button" className="menu-item" onClick={() => setView("collection")}>
+                <span className="menu-icon" style={{ color: "var(--c-icon-active)" }}><BookOpen size={20} strokeWidth={1.5} /></span>
+                <span className="menu-label-group">
+                  <span className="menu-label">我的收藏</span>
+                  <span className="menu-desc">抽到的角色、衣服和恋爱剧情</span>
+                </span>
+                <span className="menu-right"><ChevronRight size={16} /></span>
+              </button>
+            </div>
+          </>
+        ) : null}
+
+        {view === "pool" ? (
+          <>
+            <div style={{ display: "flex", gap: 8 }}>
+              <button type="button" className="ui-chip" data-selected={pool === "role" ? "" : undefined} onClick={() => setPool("role")}>角色池</button>
+              <button type="button" className="ui-chip" data-selected={pool === "outfit" ? "" : undefined} onClick={() => setPool("outfit")}>服装池</button>
+            </div>
+            <div>
+              <p className="card-section-label" style={{ margin: "0 4px 8px" }}>
+                {pool === "role" ? `角色一览（12 名 + 你的 ${ownCharacters.length} 名）` : `服装一览（18 件 + 你的 ${ownOutfitCards.length} 件）`}
+              </p>
+              <div className="menu-group">
+                {pool === "role" ? (<>
+                  {GACHA_CHARACTERS.map(card => (
+                    <div key={card.id} className="menu-item" style={{ cursor: "default" }}>
+                      <span className="menu-label-group"><span className="menu-label">{card.name}</span></span>
+                      <span className="menu-right" style={{ color: RARITY_META[card.rarity].color, fontSize: 12 }}><Stars rarity={card.rarity} /></span>
                     </div>
-                  )}
-                  <button type="button" onClick={() => openStory(result.itemId, result.itemName)} className="ca-story-btn" style={{ borderColor: meta.color, color: meta.color }}>
-                    <BookOpen size={13} /> 看恋爱剧情
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-          <button type="button" onClick={() => setView("home")} className="ca-btn ca-btn--primary ca-btn--block">继续抽卡</button>
-        </div>
-      ) : null}
-
-      {view === "story" && story ? (
-        <div className="ca-scroll">
-          <div className="ca-card ca-story-head">
-            <div className="ca-story-title">{story.cardName}的恋爱剧情</div>
-            <div className="ca-segmented ca-segmented--violet" style={{ marginTop: 12 }}>
-              <button type="button" onClick={() => { setStoryMode("text"); setChoiceStep(0); setChoiceOutcomes([]); }} className={storyMode === "text" ? "ca-seg-active" : ""}>纯文字版</button>
-              <button type="button" onClick={() => { setStoryMode("choice"); setChoiceStep(0); setChoiceOutcomes([]); }} className={storyMode === "choice" ? "ca-seg-active" : ""}>选项版</button>
-            </div>
-          </div>
-          {storyMode === "text" ? (
-            <div className="ca-card ca-story-body">{story.story.text}</div>
-          ) : choiceStep < 3 ? (
-            <div className="ca-card" style={{ padding: 18 }}>
-              <div className="ca-story-progress">选择 {choiceStep + 1} / 3</div>
-              <p className="ca-story-prompt">{story.story.choices[choiceStep].prompt}</p>
-              <div style={{ display: "flex", flexDirection: "column", gap: 9 }}>
-                {story.story.choices[choiceStep].options.map((option, optionIndex) => (
-                  <button key={option.label} type="button" onClick={() => chooseStoryOption(option.outcome)} className="ca-option-btn ca-option-btn--violet">
-                    <span className="ca-option-letter">{String.fromCharCode(65 + optionIndex)}</span>
-                    <span>{option.label}</span>
-                  </button>
-                ))}
+                  ))}
+                  {getOwnCharacterCards(ownCharacters).map(card => (
+                    <div key={card.id} className="menu-item" style={{ cursor: "default" }}>
+                      <span className="menu-label-group">
+                        <span className="menu-label">{card.name}</span>
+                        <span className="menu-desc">你的角色卡</span>
+                      </span>
+                      <span className="menu-right" style={{ color: RARITY_META[card.rarity].color, fontSize: 12 }}><Stars rarity={card.rarity} /></span>
+                    </div>
+                  ))}
+                </>) : (<>
+                  {GACHA_OUTFITS.map(card => (
+                    <div key={card.id} className="menu-item" style={{ cursor: "default" }}>
+                      <span className="menu-label-group">
+                        <span className="menu-label">{card.name}</span>
+                        <span className="menu-desc">{getPoolCharacter(card.characterId)?.name}专属</span>
+                      </span>
+                      <span className="menu-right" style={{ color: RARITY_META[card.rarity].color, fontSize: 12 }}><Stars rarity={card.rarity} /></span>
+                    </div>
+                  ))}
+                  {ownOutfitCards.map(card => (
+                    <div key={card.id} className="menu-item" style={{ cursor: "default" }}>
+                      <span className="menu-label-group"><span className="menu-label">{card.name}</span></span>
+                      <span className="menu-right" style={{ color: RARITY_META[card.rarity].color, fontSize: 12 }}><Stars rarity={card.rarity} /></span>
+                    </div>
+                  ))}
+                </>)}
               </div>
-              {choiceOutcomes.length > 0 ? (
-                <div style={{ marginTop: 14, display: "flex", flexDirection: "column", gap: 8 }}>
-                  {choiceOutcomes.map((outcome, i) => (
-                    <div key={i} className="ca-outcome">{outcome}</div>
+            </div>
+            <div className="g-card" style={{ fontSize: 12.5, color: "var(--c-text)", lineHeight: 1.7 }}>
+              概率：3 星 70% · 4 星 27% · 5 星 3%。十连必出至少 1 张 4 星或以上；角色池 60 抽、服装池 50 抽保底 5 星，保底只针对 5 星。
+              你的角色卡统一算 4 星，抽到奖励好感 +5、一件专属衣服和专属恋爱剧情；你的衣服分日常装 3 星、约会装/节日装 4 星。
+              重复的卡返还金币（角色 3星30 / 4星100 / 5星300；衣服 3星20 / 4星60 / 5星200）。
+            </div>
+            {history.length > 0 ? (
+              <div>
+                <p className="card-section-label" style={{ margin: "0 4px 8px" }}>最近抽到的</p>
+                <div className="menu-group">
+                  {history.map(entry => (
+                    <div key={entry.id} className="menu-item" style={{ cursor: "default" }}>
+                      <span className="menu-label-group">
+                        <span className="menu-label">
+                          <span style={{ color: RARITY_META[entry.rarity].color, fontSize: 12, marginRight: 6 }}><Stars rarity={entry.rarity} /></span>
+                          {entry.itemName}
+                        </span>
+                      </span>
+                      <span className="menu-right" style={{ fontSize: 12 }}>{entry.note ?? (entry.isNew ? "新" : `返还 ${entry.refundCoins} 金币`)}</span>
+                    </div>
                   ))}
                 </div>
-              ) : null}
-            </div>
-          ) : (
-            <div className="ca-card ca-ending-box">
-              <div className="ca-ending-box-title">结局</div>
-              {choiceOutcomes.map((outcome, i) => (
-                <p key={i} className="ca-outcome" style={{ margin: "6px 0" }}>{outcome}</p>
-              ))}
-              <p className="ca-story-body" style={{ padding: 0, marginTop: 10 }}>{story.story.ending}</p>
-            </div>
-          )}
-          <button type="button" onClick={finishStory} className="ca-btn ca-btn--primary ca-btn--block">
-            {hasReadStory(story.story.cardId) ? "看完了" : "看完了（首次看完该卡好感 +1）"}
-          </button>
-        </div>
-      ) : null}
+              </div>
+            ) : null}
+          </>
+        ) : null}
 
-      {view === "collection" ? (
-        <div className="ca-scroll">
-          <div className="ca-segmented ca-segmented--violet">
-            <button type="button" onClick={() => setCollectionTab("role")} className={collectionTab === "role" ? "ca-seg-active" : ""}>角色（{ownedRoleCards.length + drawnOwnCharacters.length}）</button>
-            <button type="button" onClick={() => setCollectionTab("outfit")} className={collectionTab === "outfit" ? "ca-seg-active" : ""}>衣服（{ownedOutfits.length}）</button>
-          </div>
-          {collectionTab === "role" ? (
-            ownedRoleCards.length + drawnOwnCharacters.length === 0 ? (
-              <div className="ca-empty">还没有抽到角色，去角色池抽一张吧。</div>
-            ) : (
-              <div className="ca-collection-grid">
-                {ownedRoleCards.map(char => {
-                  const poolId = (char.tags ?? []).find(t => t.startsWith("gacha:"))?.slice("gacha:".length) ?? "";
-                  const card = getPoolCharacter(poolId);
-                  const read = hasReadStory(poolId);
-                  return (
-                    <div key={char.id} className={`ca-collection-card${card ? ` ca-gacha-card--r${card.rarity}` : ""}`}>
-                      <span className="ca-avatar-fallback" style={{ width: 52, height: 52, fontSize: 21, margin: "0 auto", background: "linear-gradient(145deg,#c0a8ec,#9b7ed9)" }}>{char.name.slice(0, 1)}</span>
-                      <div className="ca-collection-name">{char.name}</div>
-                      <div className="ca-stars" style={{ color: card ? RARITY_META[card.rarity].color : "#9a8bb8", fontSize: 12 }}>{card ? <Stars rarity={card.rarity} /> : ""}</div>
-                      <div className="ca-collection-sub">{card?.persona}</div>
-                      <button type="button" onClick={() => openStory(poolId, char.name)} className="ca-story-btn">
-                        {read ? <Check size={13} color="#16a34a" /> : <BookOpen size={13} />} 剧情
-                      </button>
-                    </div>
-                  );
-                })}
-                {drawnOwnCharacters.map(char => {
-                  const read = hasReadStory(`own:${char.id}`);
-                  return (
-                    <div key={char.id} className="ca-collection-card ca-gacha-card--r4">
-                      {char.avatar ? (
-                        <img src={char.avatar} alt={char.name} className="ca-avatar" style={{ width: 52, height: 52, margin: "0 auto", display: "block" }} />
-                      ) : (
-                        <span className="ca-avatar-fallback" style={{ width: 52, height: 52, fontSize: 21, margin: "0 auto", background: "linear-gradient(145deg,#c0a8ec,#9b7ed9)" }}>{char.name.slice(0, 1)}</span>
-                      )}
-                      <div className="ca-collection-name">{char.name}</div>
-                      <div className="ca-stars" style={{ color: "#9333ea", fontSize: 12 }}><Stars rarity={4} /> 你的角色</div>
-                      <div className="ca-collection-sub">{char.persona}</div>
-                      <button type="button" onClick={() => openStory(`own:${char.id}`, char.name)} className="ca-story-btn">
-                        {read ? <Check size={13} color="#16a34a" /> : <BookOpen size={13} />} 剧情
-                      </button>
-                    </div>
-                  );
-                })}
+        {view === "reveal" ? (
+          <>
+            <p className="card-section-label" style={{ margin: "0 4px" }}>
+              {results.some(r => r.rarity === 5) ? "金色传说 · 5 星" : "抽卡完成"}
+            </p>
+            <div className="menu-group">
+              {results.map((result, i) => {
+                const meta = RARITY_META[result.rarity];
+                return (
+                  <div key={i} className="menu-item" style={{ cursor: "default", alignItems: "flex-start" }}>
+                    {result.poolId === "role" && result.avatar ? (
+                      <img src={result.avatar} alt={result.itemName} style={{ width: 40, height: 40, borderRadius: "50%", objectFit: "cover", flexShrink: 0 }} />
+                    ) : (
+                      <span className="ui-avatar" style={{ width: 40, height: 40, fontSize: 16, flexShrink: 0 }}>{result.itemName.slice(0, 1)}</span>
+                    )}
+                    <span className="menu-label-group">
+                      <span className="menu-label">
+                        {result.itemName}
+                        {result.isNew ? <span className="ui-badge" data-variant="action" style={{ marginLeft: 8 }}>NEW</span> : null}
+                      </span>
+                      <span className="menu-desc">
+                        <span style={{ color: meta.color }}><Stars rarity={result.rarity} /> {meta.label}</span>
+                        {" · "}{result.poolId === "outfit" ? `${result.characterName} · ${result.color}` : "角色卡"}
+                      </span>
+                      {result.isOwn && result.poolId === "role" ? (
+                        <span className="menu-desc">抽到了你自己的 {result.characterName}！已解锁专属恋爱剧情</span>
+                      ) : null}
+                      <span className="menu-desc">
+                        {result.note ?? (result.isNew ? "新卡！" : `已拥有，返还 ${result.refundCoins} 金币`)}
+                      </span>
+                    </span>
+                    <button type="button" className="ui-btn ui-btn-ghost" style={{ padding: "6px 8px", fontSize: 12 }} onClick={() => openStory(result.itemId, result.itemName)}>
+                      <BookOpen size={13} /> 剧情
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+            <button type="button" className="ui-btn ui-btn-primary" style={{ width: "100%" }} onClick={() => setView("home")}>继续抽卡</button>
+          </>
+        ) : null}
+
+        {view === "story" && story ? (
+          <>
+            <div className="g-card">
+              <div style={{ fontSize: 15, fontWeight: 600, color: "var(--c-text-title)" }}>{story.cardName}的恋爱剧情</div>
+              <div style={{ display: "flex", gap: 8 }}>
+                <button type="button" className="ui-chip" data-selected={storyMode === "text" ? "" : undefined} onClick={() => { setStoryMode("text"); setChoiceStep(0); setChoiceOutcomes([]); }}>纯文字版</button>
+                <button type="button" className="ui-chip" data-selected={storyMode === "choice" ? "" : undefined} onClick={() => { setStoryMode("choice"); setChoiceStep(0); setChoiceOutcomes([]); }}>选项版</button>
               </div>
-            )
-          ) : (
-            ownedOutfits.length === 0 ? (
-              <div className="ca-empty">还没有抽到衣服，去服装池抽一件吧。</div>
-            ) : (
-              <div className="ca-collection-grid">
-                {ownedOutfits.map(({ instanceId, characterName }) => {
-                  const resolved = resolveOutfitInstance(instanceId);
-                  if (!resolved) return null;
-                  const read = hasReadStory(getStoryIdForCard(resolved.outfitId));
-                  return (
-                    <div key={instanceId} className={`ca-collection-card ca-gacha-card--r${resolved.rarity}`}>
-                      <img src={GACHA_ICON} alt="扭蛋机" className="ca-collection-mascot" draggable={false} />
-                      <div className="ca-collection-name">{resolved.name} · {resolved.color}</div>
-                      <div className="ca-collection-sub">{characterName} 专属 · <span className="ca-stars" style={{ color: RARITY_META[resolved.rarity].color }}><Stars rarity={resolved.rarity} /></span></div>
-                      <button type="button" onClick={() => openStory(resolved.outfitId, `${characterName}·${resolved.name}`)} className="ca-story-btn">
-                        {read ? <Check size={13} color="#16a34a" /> : <BookOpen size={13} />} 剧情
-                      </button>
-                    </div>
-                  );
-                })}
+            </div>
+            {storyMode === "text" ? (
+              <div className="g-card" style={{ fontSize: 14, lineHeight: 1.8, color: "var(--c-text-title)", whiteSpace: "pre-wrap" }}>{story.story.text}</div>
+            ) : choiceStep < 3 ? (
+              <div className="g-card">
+                <div style={{ fontSize: 12, color: "var(--c-text)" }}>选择 {choiceStep + 1} / 3</div>
+                <p style={{ margin: 0, fontSize: 14, lineHeight: 1.7, color: "var(--c-text-title)" }}>{story.story.choices[choiceStep].prompt}</p>
+                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                  {story.story.choices[choiceStep].options.map((option, optionIndex) => (
+                    <button key={option.label} type="button" className="ui-btn ui-btn-outline" style={{ justifyContent: "flex-start", textAlign: "left" }} onClick={() => chooseStoryOption(option.outcome)}>
+                      {String.fromCharCode(65 + optionIndex)}. {option.label}
+                    </button>
+                  ))}
+                </div>
+                {choiceOutcomes.map((outcome, i) => (
+                  <div key={i} style={{ fontSize: 13, lineHeight: 1.7, color: "var(--c-text)" }}>{outcome}</div>
+                ))}
               </div>
-            )
-          )}
-        </div>
-      ) : null}
-    </div>
+            ) : (
+              <div className="g-card">
+                <div style={{ fontSize: 15, fontWeight: 600, color: "var(--c-text-title)" }}>结局</div>
+                {choiceOutcomes.map((outcome, i) => (
+                  <p key={i} style={{ margin: 0, fontSize: 13, lineHeight: 1.7, color: "var(--c-text)" }}>{outcome}</p>
+                ))}
+                <p style={{ margin: 0, fontSize: 14, lineHeight: 1.8, color: "var(--c-text-title)", whiteSpace: "pre-wrap" }}>{story.story.ending}</p>
+              </div>
+            )}
+            <button type="button" className="ui-btn ui-btn-primary" style={{ width: "100%" }} onClick={finishStory}>
+              {hasReadStory(story.story.cardId) ? "看完了" : "看完了（首次看完该卡好感 +1）"}
+            </button>
+          </>
+        ) : null}
+
+        {view === "collection" ? (
+          <>
+            <div style={{ display: "flex", gap: 8 }}>
+              <button type="button" className="ui-chip" data-selected={collectionTab === "role" ? "" : undefined} onClick={() => setCollectionTab("role")}>角色（{ownedRoleCards.length + drawnOwnCharacters.length}）</button>
+              <button type="button" className="ui-chip" data-selected={collectionTab === "outfit" ? "" : undefined} onClick={() => setCollectionTab("outfit")}>衣服（{ownedOutfits.length}）</button>
+            </div>
+            {collectionTab === "role" ? (
+              ownedRoleCards.length + drawnOwnCharacters.length === 0 ? (
+                <div className="ui-empty"><p>还没有抽到角色，去角色池抽一张吧。</p></div>
+              ) : (
+                <div className="menu-group">
+                  {ownedRoleCards.map(char => {
+                    const poolId = (char.tags ?? []).find(t => t.startsWith("gacha:"))?.slice("gacha:".length) ?? "";
+                    const card = getPoolCharacter(poolId);
+                    const read = hasReadStory(poolId);
+                    return (
+                      <div key={char.id} className="menu-item" style={{ cursor: "default" }}>
+                        <span className="ui-avatar" style={{ width: 40, height: 40, fontSize: 16, flexShrink: 0 }}>{char.name.slice(0, 1)}</span>
+                        <span className="menu-label-group">
+                          <span className="menu-label">{char.name}</span>
+                          <span className="menu-desc">
+                            {card ? <span style={{ color: RARITY_META[card.rarity].color }}><Stars rarity={card.rarity} /></span> : null}
+                            {card?.persona ? ` ${card.persona}` : ""}
+                          </span>
+                        </span>
+                        <button type="button" className="ui-btn ui-btn-ghost" style={{ padding: "6px 8px", fontSize: 12 }} onClick={() => openStory(poolId, char.name)}>
+                          {read ? <Check size={13} /> : <BookOpen size={13} />} 剧情
+                        </button>
+                      </div>
+                    );
+                  })}
+                  {drawnOwnCharacters.map(char => {
+                    const read = hasReadStory(`own:${char.id}`);
+                    return (
+                      <div key={char.id} className="menu-item" style={{ cursor: "default" }}>
+                        {char.avatar ? (
+                          <img src={char.avatar} alt={char.name} style={{ width: 40, height: 40, borderRadius: "50%", objectFit: "cover", flexShrink: 0 }} />
+                        ) : (
+                          <span className="ui-avatar" style={{ width: 40, height: 40, fontSize: 16, flexShrink: 0 }}>{char.name.slice(0, 1)}</span>
+                        )}
+                        <span className="menu-label-group">
+                          <span className="menu-label">{char.name}</span>
+                          <span className="menu-desc">
+                            <span style={{ color: RARITY_META[4].color }}><Stars rarity={4} /></span> 你的角色
+                            {char.persona ? ` · ${char.persona}` : ""}
+                          </span>
+                        </span>
+                        <button type="button" className="ui-btn ui-btn-ghost" style={{ padding: "6px 8px", fontSize: 12 }} onClick={() => openStory(`own:${char.id}`, char.name)}>
+                          {read ? <Check size={13} /> : <BookOpen size={13} />} 剧情
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )
+            ) : (
+              ownedOutfits.length === 0 ? (
+                <div className="ui-empty"><p>还没有抽到衣服，去服装池抽一件吧。</p></div>
+              ) : (
+                <div className="menu-group">
+                  {ownedOutfits.map(({ instanceId, characterName }) => {
+                    const resolved = resolveOutfitInstance(instanceId);
+                    if (!resolved) return null;
+                    const read = hasReadStory(getStoryIdForCard(resolved.outfitId));
+                    return (
+                      <div key={instanceId} className="menu-item" style={{ cursor: "default" }}>
+                        <span className="menu-icon" style={{ color: "var(--c-icon-active)" }}><Shirt size={20} strokeWidth={1.5} /></span>
+                        <span className="menu-label-group">
+                          <span className="menu-label">{resolved.name} · {resolved.color}</span>
+                          <span className="menu-desc">
+                            {characterName} 专属 · <span style={{ color: RARITY_META[resolved.rarity].color }}><Stars rarity={resolved.rarity} /></span>
+                          </span>
+                        </span>
+                        <button type="button" className="ui-btn ui-btn-ghost" style={{ padding: "6px 8px", fontSize: 12 }} onClick={() => openStory(resolved.outfitId, `${characterName}·${resolved.name}`)}>
+                          {read ? <Check size={13} /> : <BookOpen size={13} />} 剧情
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )
+            )}
+          </>
+        ) : null}
+      </div>
+    </PageShell>
   );
 }
 
