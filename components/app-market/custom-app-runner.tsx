@@ -84,7 +84,6 @@ import {
   writeCustomAppCharacterState,
   writeCustomAppWorld,
 } from "@/lib/custom-app-host-api";
-import { REALITY_BRIDGE_APP_EVENT_NAME, REALITY_BRIDGE_DATA_EVENT } from "@/lib/reality-bridge/types";
 import { OnlineRoomConnection, onlineCloudApi } from "@/lib/online-room-client";
 import { submitContentReport } from "@/lib/moderation-client";
 
@@ -1868,25 +1867,6 @@ export function CustomAppRunner({
     };
     window.addEventListener(CHAT_MESSAGE_PUSHED_EVENT, handleChatMessagePushed);
     return () => window.removeEventListener(CHAT_MESSAGE_PUSHED_EVENT, handleChatMessagePushed);
-  }, [app, isBackgroundRunner, postHostEvent]);
-
-  // 现实桥 bridge.data 事件·前台通道：APP 正打开时直接投递给 iframe
-  //（后台拉起由 desktop-shell 的广播监听负责，那边会跳过正在前台的 APP）
-  useEffect(() => {
-    if (isBackgroundRunner) return undefined;
-    const handleBridgeData = (event: Event) => {
-      if (!subscribedEventsRef.current.has(REALITY_BRIDGE_APP_EVENT_NAME) && !subscribedEventsRef.current.has("*")) return;
-      const detail = (event as CustomEvent<Record<string, unknown>>).detail;
-      if (!detail || typeof detail !== "object") return;
-      postHostEvent(REALITY_BRIDGE_APP_EVENT_NAME, {
-        type: String(detail.type ?? ""),
-        payload: String(detail.payload ?? ""),
-        processed: String(detail.processed ?? ""),
-        receivedAt: String(detail.receivedAt ?? new Date().toISOString()),
-      });
-    };
-    window.addEventListener(REALITY_BRIDGE_DATA_EVENT, handleBridgeData);
-    return () => window.removeEventListener(REALITY_BRIDGE_DATA_EVENT, handleBridgeData);
   }, [app, isBackgroundRunner, postHostEvent]);
 
   useEffect(() => {

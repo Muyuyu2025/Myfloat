@@ -4,7 +4,6 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import type { WidgetInstance, WidgetType } from "@/lib/widget-types";
 import { WIDGET_SIZE_CELLS, WIDGET_CATALOG } from "@/lib/widget-types";
-import { useMusicPlayerOptional } from "@/lib/music-context";
 import { resolveUserIdentity } from "@/lib/settings-storage";
 import { ContentDialog } from "@/components/ui/modal";
 import { getMascotState, activateMascot, subscribeMascot } from "@/lib/mascot-state";
@@ -88,8 +87,6 @@ function WidgetContent({
 
   const props = { config, widgetId, onConfigChange, preview };
   switch (type) {
-    case "music":
-      return <MusicWidget config={config} widgetId={widgetId} onConfigChange={onConfigChange} />;
     case "calendar":
       return <CalendarWidget />;
     case "clock":
@@ -965,127 +962,6 @@ function formatTime(sec: number): string {
   return `${m}:${String(s).padStart(2, "0")}`;
 }
 
-function MusicWidget({
-  config,
-  widgetId,
-  onConfigChange,
-}: {
-  config?: Record<string, unknown>;
-  widgetId: string;
-  onConfigChange?: (widgetId: string, config: Record<string, unknown>) => void;
-}) {
-  const player = useMusicPlayerOptional();
-  const track = player?.currentTrack;
-  const isPlaying = player?.isPlaying ?? false;
-  const currentTime = player?.currentTime ?? 0;
-  const duration = player?.duration ?? 0;
-  const progress = duration > 0 ? (currentTime / duration) * 100 : 0;
-
-  const customTitle = typeof config?.placeholderTitle === "string" ? config.placeholderTitle : "";
-  const customArtist = typeof config?.placeholderArtist === "string" ? config.placeholderArtist : "";
-  const placeholderTitle = customTitle || "\u6682\u65E0\u64AD\u653E";
-  const placeholderArtist = customArtist || "\u70B9\u51FB\u64AD\u653E\u97F3\u4E50";
-
-  const [showEdit, setShowEdit] = useState(false);
-  const [editTitle, setEditTitle] = useState(customTitle);
-  const [editArtist, setEditArtist] = useState(customArtist);
-
-  function handlePlaceholderClick(e: React.MouseEvent) {
-    if (track) return; // has real track, don't edit
-    e.stopPropagation();
-    setEditTitle(customTitle);
-    setEditArtist(customArtist);
-    setShowEdit(true);
-  }
-
-  function handleSave() {
-    onConfigChange?.(widgetId, {
-      ...config,
-      placeholderTitle: editTitle.trim(),
-      placeholderArtist: editArtist.trim(),
-    });
-    setShowEdit(false);
-  }
-
-  return (
-    <>
-      <div className="wg-music" onClick={() => player?.openFullPlayer()}>
-        <div className="wg-music-disc" {...(isPlaying ? { "data-spinning": "" } : {})}>
-          <div className="wg-music-disc-inner">
-            {track?.coverUrl ? (
-              <img src={track.coverUrl} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", borderRadius: "50%" }} />
-            ) : (
-              <svg viewBox="0 0 80 80" className="wg-music-disc-svg">
-                <circle cx="40" cy="40" r="38" fill="rgba(0,0,0,0.06)" />
-                <circle cx="40" cy="40" r="28" fill="none" stroke="rgba(0,0,0,0.06)" strokeWidth="0.5" />
-                <circle cx="40" cy="40" r="18" fill="none" stroke="rgba(0,0,0,0.06)" strokeWidth="0.5" />
-                <circle cx="40" cy="40" r="8" fill="rgba(0,0,0,0.08)" />
-                <circle cx="40" cy="40" r="3" fill="rgba(0,0,0,0.12)" />
-              </svg>
-            )}
-          </div>
-        </div>
-        <div className="wg-music-info">
-          <span className="wg-music-title" onClick={!track ? handlePlaceholderClick : undefined}>{track?.title ?? placeholderTitle}</span>
-          <span className="wg-music-artist" onClick={!track ? handlePlaceholderClick : undefined}>{track?.artist ?? placeholderArtist}</span>
-          <div className="wg-music-progress">
-            <div className="wg-music-bar">
-              <div className="wg-music-bar-fill" style={{ width: `${progress}%` }} />
-            </div>
-            <div className="wg-music-times">
-              <span>{formatTime(currentTime)}</span>
-              <span>{formatTime(duration)}</span>
-            </div>
-          </div>
-          <div className="wg-music-controls">
-            <button type="button" onClick={(e) => { e.stopPropagation(); player?.prev(); }}>
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="19,20 9,12 19,4" /><line x1="5" y1="19" x2="5" y2="5" /></svg>
-            </button>
-            <button type="button" className="wg-music-play-btn" onClick={(e) => { e.stopPropagation(); player?.togglePlay(); }}>
-              {isPlaying ? (
-                <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1" /><rect x="14" y="4" width="4" height="16" rx="1" /></svg>
-              ) : (
-                <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M8 5v14l11-7L8 5z" /></svg>
-              )}
-            </button>
-            <button type="button" onClick={(e) => { e.stopPropagation(); player?.next(); }}>
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="5,4 15,12 5,20" /><line x1="19" y1="5" x2="19" y2="19" /></svg>
-            </button>
-          </div>
-        </div>
-      </div>
-      {showEdit && createPortal(
-        <ContentDialog
-          title={"\u7F16\u8F91\u663E\u793A\u6587\u5B57"}
-          onConfirm={handleSave}
-          onCancel={() => setShowEdit(false)}
-        >
-          <label style={{ fontSize: "calc(13px*var(--app-text-scale,1))", color: "var(--c-text)", marginBottom: 4, display: "block" }}>{"\u6807\u9898"}</label>
-          <input
-            className="ui-input"
-            value={editTitle}
-            onChange={(e) => setEditTitle(e.target.value)}
-            placeholder={"\u6682\u65E0\u64AD\u653E"}
-            style={{ width: "100%", marginBottom: 12 }}
-          />
-          <label style={{ fontSize: "calc(13px*var(--app-text-scale,1))", color: "var(--c-text)", marginBottom: 4, display: "block" }}>{"\u526F\u6807\u9898"}</label>
-          <input
-            className="ui-input"
-            value={editArtist}
-            onChange={(e) => setEditArtist(e.target.value)}
-            placeholder={"\u70B9\u51FB\u64AD\u653E\u97F3\u4E50"}
-            style={{ width: "100%" }}
-          />
-        </ContentDialog>,
-        document.querySelector(".phone-shell") ?? document.body
-      )}
-    </>
-  );
-}
-
-/* ══════════════════════════════════════════
-   3. Calendar — 日历 (2x2)
-   ══════════════════════════════════════════ */
 function CalendarWidget() {
   const now = new Date();
   const year = now.getFullYear();

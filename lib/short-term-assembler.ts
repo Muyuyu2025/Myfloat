@@ -13,13 +13,11 @@ import type { MemoryConfig } from "./memory-types";
 import { estimateTokens } from "./token-counter";
 import { loadStoryProjectionEntries } from "./story-storage";
 import { buildTwoLevelMomentThreads } from "./moments-comment-threading";
-import { loadVnProjectionEntries } from "./vn-storage";
 import { loadMapProjectionEntries, loadMapSharedProjectionEntries } from "./map-storage";
 import { loadGameProjectionEntries } from "./game-storage";
 import { loadDiaryEntries } from "./diary-entry-storage";
 import type { DiaryEntry, DiaryEntryBlock } from "./diary-entry-types";
 import { loadNoteWallProjectionEntries } from "./notewall-memory";
-import { loadXiaohongshuProjectionEntries } from "./xiaohongshu-memory";
 import { formatXiaohongshuShareForPrompt } from "./chat-share";
 import { loadBlackMarketTheaterProjectionEntries } from "./black-market-storage";
 import { loadInterviewMagazineProjectionEntries } from "./interview-magazine-memory";
@@ -577,24 +575,6 @@ export function loadNativeTimeline(
         });
     }
 
-    // ── VN projections ──
-    const vnEntries = loadVnProjectionEntries(characterId, {
-        afterTimestamp: options?.afterTimestamp,
-    });
-    for (const vnEntry of vnEntries) {
-        entries.push({
-            id: vnEntry.id,
-            sourceApp: "vn",
-            timestamp: vnEntry.timestamp,
-            content: formatStoredPromptEventContent(vnEntry.content, {
-                label: "事件",
-                timestamp: vnEntry.timestamp,
-                timeAware,
-                timestampOptions,
-            }),
-        });
-    }
-
     // ── Map adventure projections ──
     const mapEntries = loadMapProjectionEntries(characterId, {
         afterTimestamp: options?.afterTimestamp,
@@ -677,26 +657,6 @@ export function loadNativeTimeline(
             content: formatStoredPromptEventContent(noteWallEntry.content, {
                 label: "便签墙",
                 timestamp: noteWallEntry.timestamp,
-                timeAware,
-                timestampOptions,
-            }),
-        });
-    }
-
-    // ── Xiaohongshu projections ──
-    const xiaohongshuEntries = loadXiaohongshuProjectionEntries(characterId, {
-        afterTimestamp: options?.afterTimestamp,
-    });
-    for (const xiaohongshuEntry of xiaohongshuEntries) {
-        entries.push({
-            id: xiaohongshuEntry.id,
-            sourceApp: "xiaohongshu",
-            sourceDetail: "xiaohongshu",
-            authorType: "character",
-            timestamp: xiaohongshuEntry.timestamp,
-            content: formatStoredPromptEventContent(xiaohongshuEntry.content, {
-                label: "小红书",
-                timestamp: xiaohongshuEntry.timestamp,
                 timeAware,
                 timestampOptions,
             }),

@@ -8,12 +8,10 @@ export type CheckPhoneAppId =
   | "assets"
   | "notes"
   | "reading"
-  | "xiaohongshu"
   | "takeout"
   | "weibo"
   | "douyin"
   | "email"
-  | "music"
   | "x"
   | "reddit"
   | "youtube"
@@ -832,77 +830,6 @@ export type CheckPhoneDoubanPayload = {
   publishedTopics?: CheckPhoneDoubanTopicItem[];
 };
 
-export type CheckPhoneXiaohongshuTone = "ivory" | "mist" | "blush" | "graphite";
-
-export type CheckPhoneXiaohongshuComment = {
-  id: string;
-  authorName: string;
-  text: string;
-  replyTo?: string;
-  replyToCommentId?: string;
-};
-
-export type CheckPhoneXiaohongshuNote = {
-  id: string;
-  authorName: string;
-  title: string;
-  body: string;
-  videoDescription?: string;
-  coverIcon: string;
-  tone: CheckPhoneXiaohongshuTone;
-  likeCount: number;
-  commentCount: number;
-  saveCount: number;
-  liked?: boolean;
-  saved?: boolean;
-  tags: string[];
-  comments: CheckPhoneXiaohongshuComment[];
-};
-
-export type CheckPhoneXiaohongshuMessageOverview = {
-  likesAndSavesCount: number;
-  newFollowersCount: number;
-  commentsAndMentionsCount: number;
-};
-
-export type CheckPhoneXiaohongshuThreadMessage = {
-  id: string;
-  authorName: string;
-  text: string;
-  timeLabel: string;
-  direction: "incoming" | "outgoing";
-};
-
-export type CheckPhoneXiaohongshuThreadType = "direct" | "group";
-
-export type CheckPhoneXiaohongshuThread = {
-  id: string;
-  name: string;
-  type: CheckPhoneXiaohongshuThreadType;
-  unread?: boolean;
-  tagLabel: string;
-  messages: CheckPhoneXiaohongshuThreadMessage[];
-};
-
-export type CheckPhoneXiaohongshuProfile = {
-  name: string;
-  handle?: string;
-  bio: string;
-  followingCount: number;
-  followerCount: number;
-  likedAndSavedCount: number;
-};
-
-export type CheckPhoneXiaohongshuPayload = {
-  headerTitle: string;
-  headerSubtitle: string;
-  profile: CheckPhoneXiaohongshuProfile;
-  homeNotes: CheckPhoneXiaohongshuNote[];
-  videoNotes: CheckPhoneXiaohongshuNote[];
-  myNotes: CheckPhoneXiaohongshuNote[];
-  messageOverview: CheckPhoneXiaohongshuMessageOverview;
-  messageThreads: CheckPhoneXiaohongshuThread[];
-};
 
 export type CheckPhoneWeiboTone = "ivory" | "mist" | "graphite" | "blush";
 
@@ -1026,46 +953,6 @@ export type CheckPhoneReadingPayload = {
   notes: CheckPhoneReadingNote[];
 };
 
-export type CheckPhoneMusicTone = "obsidian" | "graphite" | "silver" | "mist";
-
-export type CheckPhoneMusicTrack = {
-  id: string;
-  title: string;
-  artist: string;
-  albumTitle: string;
-  coverIcon: string;
-  tone: CheckPhoneMusicTone;
-  durationLabel: string;
-  note: string;
-  liked?: boolean;
-};
-
-export type CheckPhoneMusicPlaylist = {
-  id: string;
-  title: string;
-  subtitle: string;
-  coverIcon: string;
-  tone: CheckPhoneMusicTone;
-  trackIds: string[];
-  saved?: boolean;
-  curatorNote: string;
-};
-
-export type CheckPhoneMusicProfile = {
-  nickname: string;
-  listeningMood: string;
-  monthlyMinutesLabel: string;
-  topArtistLabel: string;
-};
-
-export type CheckPhoneMusicPayload = {
-  headerTitle: string;
-  profile: CheckPhoneMusicProfile;
-  nowPlayingTrackId?: string;
-  recentTracks: CheckPhoneMusicTrack[];
-  likedTracks: CheckPhoneMusicTrack[];
-  playlists: CheckPhoneMusicPlaylist[];
-};
 
 export type CheckPhoneCallDirection = "incoming" | "outgoing" | "missed";
 
@@ -1121,12 +1008,10 @@ export type CheckPhonePromptSecondaryTag =
   | "assets"
   | "notes"
   | "reader"
-  | "xiaohongshu"
   | "takeout"
   | "weibo"
   | "douyin"
   | "email"
-  | "music"
   | "x"
   | "reddit"
   | "youtube"
@@ -1158,12 +1043,10 @@ export const CHECKPHONE_FIXED_APP_IDS: CheckPhoneAppId[] = [
 
 export const CHECKPHONE_OPTIONAL_POOL_APP_IDS: CheckPhoneAppId[] = [
   "reading",
-  "xiaohongshu",
   "takeout",
   "weibo",
   "douyin",
   "email",
-  "music",
   "x",
   "reddit",
   "youtube",
@@ -1187,12 +1070,10 @@ export const CHECKPHONE_APP_SPECS: Record<CheckPhoneAppId, CheckPhoneAppSpec> = 
   assets: { id: "assets", label: "资产", englishLabel: "Assets" },
   notes: { id: "notes", label: "备忘录", englishLabel: "Notes" },
   reading: { id: "reading", label: "阅读", englishLabel: "Reading" },
-  xiaohongshu: { id: "xiaohongshu", label: "小红书", englishLabel: "Xiaohongshu", shortLabel: "小红书" },
   takeout: { id: "takeout", label: "外卖", englishLabel: "Takeout" },
   weibo: { id: "weibo", label: "微博", englishLabel: "Weibo" },
   douyin: { id: "douyin", label: "抖音", englishLabel: "Douyin" },
   email: { id: "email", label: "邮箱", englishLabel: "Email" },
-  music: { id: "music", label: "音乐", englishLabel: "Music" },
   x: { id: "x", label: "X", englishLabel: "X" },
   reddit: { id: "reddit", label: "Reddit", englishLabel: "Reddit" },
   youtube: { id: "youtube", label: "YouTube", englishLabel: "YouTube" },
@@ -1219,12 +1100,10 @@ const CHECKPHONE_APP_PROMPT_TAGS: Record<CheckPhoneAppId, Exclude<CheckPhoneProm
   assets: "assets",
   notes: "notes",
   reading: "reader",
-  xiaohongshu: "xiaohongshu",
   takeout: "takeout",
   weibo: "weibo",
   douyin: "douyin",
   email: "email",
-  music: "music",
   x: "x",
   reddit: "reddit",
   youtube: "youtube",
@@ -1246,12 +1125,10 @@ export const CHECKPHONE_PROMPT_SECONDARY_TAG_LABELS: Record<CheckPhonePromptSeco
   assets: CHECKPHONE_APP_SPECS.assets.label,
   notes: CHECKPHONE_APP_SPECS.notes.label,
   reader: CHECKPHONE_APP_SPECS.reading.label,
-  xiaohongshu: CHECKPHONE_APP_SPECS.xiaohongshu.label,
   takeout: CHECKPHONE_APP_SPECS.takeout.label,
   weibo: CHECKPHONE_APP_SPECS.weibo.label,
   douyin: CHECKPHONE_APP_SPECS.douyin.label,
   email: CHECKPHONE_APP_SPECS.email.label,
-  music: CHECKPHONE_APP_SPECS.music.label,
   x: CHECKPHONE_APP_SPECS.x.label,
   reddit: CHECKPHONE_APP_SPECS.reddit.label,
   youtube: CHECKPHONE_APP_SPECS.youtube.label,

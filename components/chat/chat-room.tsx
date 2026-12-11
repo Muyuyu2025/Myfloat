@@ -55,9 +55,6 @@ import type { UserIdentity } from "@/components/settings/user-identity";
 import { AlertCircle, Blocks, Check, Trash2, User, ChevronLeft, ChevronRight, Clapperboard, Clock, Gift, Languages, Loader2, MoreHorizontal, X } from "lucide-react";
 import { setDebugChatState } from "@/lib/debug-store";
 import { SessionCustomCSS } from "@/components/ui/session-custom-css";
-import { setChatActive } from "@/lib/music-action-queue";
-import { getMusicControlBridge } from "@/lib/music-control-bridge";
-import { findPlayableMatch, getNeteaseLyrics, getNeteaseSongDetail } from "@/lib/music-service";
 import { approveMemoryWriteRequest } from "@/lib/tool-executor";
 import type { MemoryWriteRequest, ToolResult } from "@/lib/tool-executor";
 import { formatChatUiTime } from "@/lib/chat-time";
@@ -1476,16 +1473,6 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
         }
     };
 
-    // --- Music action queue: send music operations as system messages ---
-    useEffect(() => {
-        const flushCallback = (text: string) => {
-            const sysMsg = pushChatMessage({ sessionId: session.id, role: "system", content: text });
-            setMessages(prev => [...prev, sysMsg]);
-        };
-        setChatActive(true, flushCallback);
-        return () => { setChatActive(false); };
-    }, [session.id]);
-
     // --- Follow-up: listen for background service events ---
     useEffect(() => {
         const onStarted = (e: Event) => {
@@ -2652,50 +2639,6 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
         }
     };
 
-    // AI auto-play: search & play a song by title/artist when AI recommends music
-    const autoPlayMusic = async (title: string, charName: string, artist?: string) => {
-        const musicBridge = getMusicControlBridge();
-        if (!musicBridge) { console.warn("[AutoPlay] MusicPlayer not available"); return; }
-        try {
-            const found = await findPlayableMatch(title, artist);
-            if (!found) {
-                const playMsg = pushChatMessage({ sessionId: session.id, role: "system", content: `${charName}播放了「${title}」`, mediaType: "music_notify" });
-                const failMsg = pushChatMessage({ sessionId: session.id, role: "system", content: "没有找到这个音乐哦~", mediaType: "music_not_found", mediaData: { musicTitle: title } });
-                setMessages(prev => [...prev, playMsg, failMsg]);
-                return;
-            }
-
-            let playedTitle = title;
-            const { result: match, playUrl } = found;
-            if (match.source === "local" && match.localTrack) {
-                await musicBridge.playTrack(match.localTrack);
-                playedTitle = match.localTrack.title;
-            } else if (match.source === "netease" && match.neteaseResult && playUrl) {
-                const r = match.neteaseResult;
-                const detail = await getNeteaseSongDetail(r.id);
-                const lyrics = await getNeteaseLyrics(r.id);
-                playedTitle = detail?.name || r.name;
-                await musicBridge.playTrack({
-                    id: `netease_${r.id}`,
-                    title: playedTitle,
-                    artist: detail?.artists || r.artists,
-                    duration: r.duration / 1000,
-                    coverUrl: detail?.coverUrl,
-                    lyrics,
-                    liked: false,
-                    addedAt: new Date().toISOString(),
-                });
-            }
-            const okMsg = pushChatMessage({ sessionId: session.id, role: "system", content: `${charName}播放了「${playedTitle}」`, mediaType: "music_notify" });
-            setMessages(prev => [...prev, okMsg]);
-        } catch (err) {
-            console.warn("[AutoPlay] Failed:", err);
-            const playMsg = pushChatMessage({ sessionId: session.id, role: "system", content: `${charName}播放了「${title}」`, mediaType: "music_notify" });
-            const failMsg = pushChatMessage({ sessionId: session.id, role: "system", content: "没有找到这个音乐哦~" });
-            setMessages(prev => [...prev, playMsg, failMsg]);
-        }
-    };
-
     // ── Toast helper ──
     const clearChatToast = () => {
         clearTimeout(chatToastTimer.current);
@@ -2806,41 +2749,6 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
             });
     };
 
-    // ── Music Card Click-to-Play ──
-    const handleMusicCardPlay = async (title: string, artist?: string) => {
-        const musicBridge = getMusicControlBridge();
-        if (!musicBridge) { showChatToast("音乐播放器未就绪"); return; }
-        showPersistentChatToast("加载音乐中...");
-        try {
-            const found = await findPlayableMatch(title, artist);
-            if (!found) {
-                showChatToast("没有找到该音乐哦~");
-                return;
-            }
-            const { result: match, playUrl } = found;
-            if (match.source === "local" && match.localTrack) {
-                await musicBridge.playTrack(match.localTrack);
-            } else if (match.source === "netease" && match.neteaseResult && playUrl) {
-                const r = match.neteaseResult;
-                const detail = await getNeteaseSongDetail(r.id);
-                const lyrics = await getNeteaseLyrics(r.id);
-                await musicBridge.playTrack({
-                    id: `netease_${r.id}`,
-                    title: detail?.name || r.name,
-                    artist: detail?.artists || r.artists,
-                    duration: r.duration / 1000,
-                    coverUrl: detail?.coverUrl,
-                    lyrics,
-                    liked: false,
-                    addedAt: new Date().toISOString(),
-                });
-            }
-            clearChatToast();
-        } catch {
-            showChatToast("没有找到该音乐哦~");
-        }
-    };
-
     // Helper: Split AI response by \n\n into multiple messages (online chat mode)
     // Uses shared parseAIResponse for rich-media support.
     // Returns { hasVisible, stateValues, hasDecline } — hasVisible is false if the AI chose [静默].
@@ -2928,14 +2836,11 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                 handleAIMediaAction(p.mediaType, charN, userN);
                 continue;
             }
-            // Music: convert to plain text [音乐:xxx] (stays in history for AI), auto-play
+            // Music: convert to plain text [音乐:xxx] (stays in history for AI). Playback removed with the music app.
             if (p.mediaType === "music") {
                 const mTitle = p.mediaData?.musicTitle || p.mediaData?.label;
                 if (mTitle) {
-                    pushFilteredPart(
-                        { content: `[音乐:${mTitle}]` },
-                        () => autoPlayMusic(mTitle, charN, p.mediaData?.musicArtist || undefined),
-                    );
+                    pushFilteredPart({ content: `[音乐:${mTitle}]` });
                     continue;
                 }
             }
@@ -6227,7 +6132,6 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                                                     });
                                                     setMessages(prev => [...prev, sysMsg]);
                                                 }}
-                                                onMusicPlay={handleMusicCardPlay}
                                                 onActionSelect={(text) => chatTextInputRef.current?.appendText(text)}
                                                 onMeetingInviteAction={handleMeetingInviteAction}
                                                 defaultTranslationExpanded={session.collapseBilingualTranslation !== false ? false : true}

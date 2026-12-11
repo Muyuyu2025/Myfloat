@@ -12,32 +12,22 @@ import { PhoneCharacterApp } from "@/components/phone-character-app";
 import { PhoneSettingsApp } from "@/components/phone-settings-app";
 import { PhoneChatApp } from "@/components/chat/phone-chat-app";
 import { PhonePlaceholderApp } from "@/components/phone-placeholder-app";
-import MusicApp from "@/components/music/music-app";
-import MusicPlayer from "@/components/music/music-player";
-import MusicFloat from "@/components/music/music-float";
-import MiniAppWindow from "@/components/music/mini-app-window";
+import MiniAppWindow from "@/components/mini-app-window";
 import { PhoneCalendarApp } from "@/components/calendar-app";
 import { PhoneQaApp } from "@/components/phone-qa-app";
 import { ChatPluginPageBoundary } from "@/components/chat/chat-plugin-page-boundary";
 import { ResourceHubApp } from "@/components/resource-hub/resource-hub-app";
 import "@/lib/qa-error-log";
-import { RealityBridgeApp } from "@/components/reality-bridge-app";
-import { REALITY_BRIDGE_APP_EVENT_NAME, REALITY_BRIDGE_DATA_EVENT } from "@/lib/reality-bridge/types";
 import { DiaryApp } from "@/components/diary/diary-app";
-import { XiaohongshuApp } from "@/components/xiaohongshu/xiaohongshu-app";
 import { StoryApp } from "@/components/story/story-app";
-import { VnApp } from "@/components/vn/vn-app";
 import ReadingApp from "@/components/reading/reading-app";
 import MapApp from "@/components/map/map-app";
-import { DwellingApp } from "@/components/dwelling/dwelling-app";
 import { MascotFloat } from "@/components/mascot/mascot-float";
 import { MascotPreviewHost } from "@/components/mascot/mascot-preview-host";
-import { useMusicControlsOptional } from "@/lib/music-context";
 import { PhoneResourcesApp, type ResourceSubPage } from "@/components/phone-resources-app";
 import { CheckPhoneApp } from "@/components/checkphone/checkphone-app";
 import { ShoppingApp } from "@/components/shopping/shopping-app";
 import { GameHubApp } from "@/components/game/game-hub-app";
-import { MixologyApp } from "@/components/mixology/mixology-app";
 import InterviewMagazineApp from "@/components/interview/interview-magazine-app";
 import { CoCreateApp } from "@/components/cocreate/cocreate-app";
 import { AppMarketApp } from "@/components/app-market/app-market-app";
@@ -47,9 +37,7 @@ import { hydrateKvDb, kvGet, kvSet, kvRemove, kvKeysWithPrefix } from "@/lib/kv-
 import { deleteDatabase } from "@/lib/data-management/idb";
 import { hydrateStoryStorage } from "@/lib/story-storage";
 import { hydrateMomentsStorage } from "@/lib/moments-storage";
-import { hydrateVnStorage } from "@/lib/vn-storage";
 import { hydrateSettingsDb } from "@/lib/settings-db";
-import { hydrateDwellingStorage } from "@/lib/dwelling-storage";
 import { hydrateCheckPhoneStorage } from "@/lib/checkphone-storage";
 import {
   DOCK_DEFAULT,
@@ -141,7 +129,6 @@ import { useWeixinBridge } from "@/lib/use-weixin-bridge";
 import { startWeixinCloudRealtimeSync } from "@/lib/weixin-cloud-sync";
 import { WeixinSyncToast } from "@/components/weixin-sync-toast";
 import { sendBrowserNotification } from "@/lib/browser-notification";
-import type { ChatSharePayload } from "@/lib/chat-share";
 import { completePendingMcpOAuthCallback } from "@/lib/tool-executor";
 import { LayoutGrid, LoaderCircle, RefreshCw } from "lucide-react";
 
@@ -1015,36 +1002,7 @@ function useAndroidCaretKeyboardLift() {
   }, []);
 }
 
-type MusicOverlayController = {
-  closeFullPlayer: () => void;
-};
-
-const MusicShellOverlays = memo(function MusicShellOverlays({
-  activeApp,
-  onControllerChange,
-}: {
-  activeApp: DesktopIconId | null;
-  onControllerChange: (controller: MusicOverlayController | null) => void;
-}) {
-  const musicPlayer = useMusicControlsOptional();
-
-  useEffect(() => {
-    onControllerChange(musicPlayer ? { closeFullPlayer: musicPlayer.closeFullPlayer } : null);
-  }, [musicPlayer?.closeFullPlayer, onControllerChange]);
-
-  return (
-    <>
-      {musicPlayer?.showFullPlayer && musicPlayer.currentTrack && <MusicPlayer />}
-      <MusicFloat hidden={activeApp === "music" || musicPlayer?.showFullPlayer} />
-    </>
-  );
-});
-
 export function DesktopShell({ initialThemeProfile, initialThemeAssets }: DesktopShellProps) {
-  const musicOverlayControllerRef = useRef<MusicOverlayController | null>(null);
-  const handleMusicOverlayControllerChange = useCallback((controller: MusicOverlayController | null) => {
-    musicOverlayControllerRef.current = controller;
-  }, []);
   useAndroidCaretKeyboardLift();
   const [currentPageIndex, setCurrentPageIndex] = useState(0);
   const [layout, setLayout] = useState<DesktopLayout>(DEFAULT_LAYOUT);
@@ -1079,13 +1037,8 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets }: Deskto
   const backgroundRunSeqRef = useRef(0);
   const pendingCustomAppBackgroundToolsRef = useRef<Map<string, PendingCustomAppBackgroundTool>>(new Map());
   const [resourcesInitialPage, setResourcesInitialPage] = useState<ResourceSubPage>("main");
-  const [dwellingMounted, setDwellingMounted] = useState(false);
-  const [xiaohongshuMounted, setXiaohongshuMounted] = useState(false);
-  const [xiaohongshuBusy, setXiaohongshuBusy] = useState(false);
   const [shoppingMounted, setShoppingMounted] = useState(false);
   const [shoppingBusy, setShoppingBusy] = useState(false);
-  if (activeApp === "dwelling" && !dwellingMounted) setDwellingMounted(true);
-  if (activeApp === "xiaohongshu" && !xiaohongshuMounted) setXiaohongshuMounted(true);
   if (activeApp === "shopping" && !shoppingMounted) setShoppingMounted(true);
   const [widgets, setWidgets] = useState<WidgetInstance[]>([]);
   const [incomingCall, setIncomingCall] = useState<{
@@ -1112,9 +1065,6 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets }: Deskto
   // Swipe-up-to-dismiss state for the chat message notice banner.
   const [noticeDragY, setNoticeDragY] = useState(0);
   const noticeDragRef = useRef({ startY: 0, dy: 0, dragging: false, far: false });
-  const [musicCustomCss, setMusicCustomCss] = useState(() =>
-    typeof window !== "undefined" ? kvGet("music-custom-css") || "" : ""
-  );
   const [savedTheme, setSavedTheme] = useState<ThemeProfile>(() => initialThemeProfile ?? readInitialThemeProfile());
   const [draftTheme, setDraftTheme] = useState<ThemeProfile>(() => initialThemeProfile ?? readInitialThemeProfile());
   useEffect(() => {
@@ -1686,59 +1636,6 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets }: Deskto
     return () => window.removeEventListener(CHAT_MESSAGE_PUSHED_EVENT, handleCustomAppBackgroundChatEvent);
   }, [activeApp, customApps]);
 
-  // 现实桥数据事件：广播给声明订阅了 bridge.data 的自定义 APP（含后台拉起）
-  useEffect(() => {
-    const handleBridgeDataEvent = (event: Event) => {
-      try {
-        const detail = (event as CustomEvent<Record<string, unknown>>).detail;
-        if (!detail || typeof detail !== "object") return;
-        const payload = {
-          type: String(detail.type ?? ""),
-          payload: String(detail.payload ?? ""),
-          processed: String(detail.processed ?? ""),
-          receivedAt: String(detail.receivedAt ?? new Date().toISOString()),
-        };
-        const nextRuns = customApps
-          .map(app => ({
-            app,
-            subscription: customAppEventSubscriptions(app).find(item => (
-              item.background === true
-              && (item.event === REALITY_BRIDGE_APP_EVENT_NAME || item.event === "*")
-            )),
-          }))
-          .filter((item): item is { app: InstalledCustomApp; subscription: CustomAppEventRecord } => Boolean(item.subscription))
-          .filter(({ app }) => activeApp !== toCustomAppIconId(app.id))
-          .map(({ app, subscription }) => {
-            const id = `bg_${Date.now()}_${++backgroundRunSeqRef.current}_${app.id}`;
-            const entry = typeof subscription.entry === "string" ? subscription.entry : undefined;
-            const timeoutMs = customAppBackgroundTimeoutMs(subscription.timeoutMs);
-            return {
-              id,
-              app,
-              eventName: REALITY_BRIDGE_APP_EVENT_NAME,
-              payload,
-              timeoutMs,
-              launchContext: {
-                source: "background_event",
-                background: true,
-                eventName: REALITY_BRIDGE_APP_EVENT_NAME,
-                entry,
-                runId: id,
-                origin: "custom_app_background",
-                ...payload,
-              },
-            } satisfies CustomAppBackgroundEventRun;
-          });
-        if (nextRuns.length > 0) {
-          setCustomAppBackgroundRuns(prev => [...prev, ...nextRuns].slice(-12));
-        }
-      } catch (err) {
-        console.warn("[RealityBridge] failed to queue bridge.data event", err);
-      }
-    };
-    window.addEventListener(REALITY_BRIDGE_DATA_EVENT, handleBridgeDataEvent);
-    return () => window.removeEventListener(REALITY_BRIDGE_DATA_EVENT, handleBridgeDataEvent);
-  }, [activeApp, customApps]);
 
   useEffect(() => {
     let canceled = false;
@@ -1760,15 +1657,6 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets }: Deskto
     };
   }, []);
 
-  // Listen for music custom CSS changes from music app
-  useEffect(() => {
-    const handler = (e: Event) => {
-      setMusicCustomCss((e as CustomEvent).detail ?? "");
-    };
-    window.addEventListener("music-css-change", handler);
-    return () => window.removeEventListener("music-css-change", handler);
-  }, []);
-
   // Start background services after storage hydration so they don't read half-initialized state.
   useEffect(() => {
     let cancelled = false;
@@ -1783,8 +1671,6 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets }: Deskto
           hydrateSettingsDb(),
           hydrateStoryStorage(),
           hydrateMomentsStorage(),
-          hydrateVnStorage(),
-          hydrateDwellingStorage(),
           hydrateCheckPhoneStorage(),
         ]);
       } catch (err) {
@@ -1816,8 +1702,6 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets }: Deskto
       cleanupWeixinCloudRealtimeSync = stopWeixinCloudRealtimeSync;
       // 离线推送回端合并：拉取服务端兜底生成的消息并落进聊天记录
       void import("@/lib/push-outbox-client").then(m => m.installServerOutboxConsumer()).catch(() => undefined);
-      // 现实桥离线联动：规则/快照同步器（规则变更、切后台时刷新服务端快照）
-      void import("@/lib/push-bridge-sync").then(m => m.installBridgeServerSync()).catch(() => undefined);
       // 定时唤醒/经期关怀兜底：切后台时刷新快照预约
       void import("@/lib/push-bailout-client").then(m => m.installScheduledBailoutRefresher()).catch(() => undefined);
     })();
@@ -2406,7 +2290,7 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#121110;color:rgb
           : null);
         setAppMarketLaunchContext(nextAppId === "appmarket" ? launchContextRecord : null);
         if (detail.appId === "resources") {
-          setResourcesInitialPage(detail.resourcePage === "vn_assets" || detail.resourcePage === "memory" ? detail.resourcePage : "main");
+          setResourcesInitialPage(detail.resourcePage === "memory" ? detail.resourcePage : "main");
         }
         setActiveApp(nextAppId as DesktopIconId);
         if (detail.sessionId) setChatInitSessionId(detail.sessionId);
@@ -2419,7 +2303,6 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#121110;color:rgb
 
   // Mini chat window state
   const [showMiniChat, setShowMiniChat] = useState(false);
-  const [miniSharePayload, setMiniSharePayload] = useState<ChatSharePayload | null>(null);
   const miniSessionRef = useRef<ChatSession | null>(null);
   const handleMiniChatClose = useCallback(() => {
     setShowMiniChat(false);
@@ -2429,19 +2312,17 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#121110;color:rgb
     miniSessionRef.current = session;
     setMiniChatSoundSessionId(session?.id ?? null); // 小窗正打开的会话视为实时聊天
   }, []);
-  const handleMiniShareDone = useCallback(() => setMiniSharePayload(null), []);
   const handleMiniChatExpand = useCallback(() => {
     setShowMiniChat(false);
-    musicOverlayControllerRef.current?.closeFullPlayer();
     setActiveApp("chat" as IconId);
     const sid = miniSessionRef.current?.id;
     if (sid) setChatInitSessionId(sid);
   }, []);
+  // Mini chat window (quick chat overlay). Its only open-triggers were the
+  // music / xiaohongshu share actions, which were removed with those apps,
+  // so nothing opens it right now; the window itself is kept.
   useEffect(() => {
-    const handler = (e: Event) => {
-      const detail = (e as CustomEvent).detail;
-      if (detail?.share) setMiniSharePayload(detail.share);
-      else setMiniSharePayload(null);
+    const handler = () => {
       setShowMiniChat(true);
     };
     window.addEventListener("open-mini-chat", handler);
@@ -3868,17 +3749,6 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#121110;color:rgb
     if (targetPageIndex !== page) setCurrentPageIndex(targetPageIndex);
   }, [editMode, getSwipePageWidth, pageCount, setSwipeDrag]);
 
-  const handleCloseXiaohongshu = useCallback((isBusy?: boolean) => {
-    const shouldKeepMounted = isBusy ?? xiaohongshuBusy;
-    setActiveApp(null);
-    if (shouldKeepMounted) {
-      setNotice("小红书正在后台生成，完成后会自动更新。");
-      return;
-    }
-    setXiaohongshuBusy(false);
-    setXiaohongshuMounted(false);
-  }, [xiaohongshuBusy]);
-
   const handleCloseShopping = useCallback((isBusy?: boolean) => {
     const shouldKeepMounted = isBusy ?? shoppingBusy;
     setActiveApp(null);
@@ -4040,15 +3910,8 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#121110;color:rgb
       );
     }
 
-    if (activeApp === "music") {
-      return <MusicApp onClose={() => setActiveApp(null)} />;
-    }
-
     if (activeApp === "calendar") {
       return <PhoneCalendarApp onClose={() => setActiveApp(null)} onNotice={setNotice} />;
-    }
-    if (activeApp === "realitybridge") {
-      return <RealityBridgeApp onClose={() => setActiveApp(null)} onNotice={setNotice} />;
     }
     if (activeApp === "qa") {
       return (
@@ -4065,16 +3928,8 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#121110;color:rgb
       return <DiaryApp onClose={() => setActiveApp(null)} onNotice={setNotice} />;
     }
 
-    if (activeApp === "xiaohongshu") {
-      return null;
-    }
-
     if (activeApp === "story") {
       return <StoryApp onClose={() => setActiveApp(null)} />;
-    }
-
-    if (activeApp === "vnmode") {
-      return <VnApp onClose={() => setActiveApp(null)} />;
     }
 
     if (activeApp === "reading") {
@@ -4083,11 +3938,6 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#121110;color:rgb
 
     if (activeApp === "mapmode") {
       return <MapApp onClose={() => setActiveApp(null)} />;
-    }
-
-    if (activeApp === "dwelling") {
-      // DwellingApp is rendered separately (kept alive) — see below
-      return null;
     }
 
     if (activeApp === "checkphone") {
@@ -4100,10 +3950,6 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#121110;color:rgb
 
     if (activeApp === "game") {
       return <GameHubApp onClose={() => setActiveApp(null)} />;
-    }
-
-    if (activeApp === "mixology") {
-      return <MixologyApp onClose={() => setActiveApp(null)} />;
     }
 
     if (activeApp === "appmarket") {
@@ -4439,16 +4285,7 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#121110;color:rgb
                 </button>
               ) : null}
 
-              {/* Music custom CSS — injected at shell level so it persists across apps */}
-              {musicCustomCss && <style dangerouslySetInnerHTML={{ __html: musicCustomCss }} />}
-
-              {/* Music overlays are isolated so playback progress does not rerender the desktop shell. */}
-              <MusicShellOverlays
-                activeApp={activeApp}
-                onControllerChange={handleMusicOverlayControllerChange}
-              />
-
-              {/* Mini chat window — persists across music pages */}
+              {/* Mini chat window */}
               <MiniAppWindow
                 title="聊天"
                 visible={showMiniChat}
@@ -4458,8 +4295,6 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#121110;color:rgb
                 <PhoneChatApp
                   onClose={handleMiniChatClose}
                   onSessionChange={handleMiniChatSessionChange}
-                  sharePayload={miniSharePayload}
-                  onShareDone={handleMiniShareDone}
                 />
               </MiniAppWindow>
 
@@ -4665,13 +4500,9 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#121110;color:rgb
                                       <IconGlyph
                                         id={builtinIconId}
                                         className={
-                                          builtinIconId === "music"
-                                            ? iconSkinUrl
-                                              ? "icon-glyph icon-glyph-music icon-glyph-hidden"
-                                              : "icon-glyph icon-glyph-music"
-                                            : iconSkinUrl
-                                              ? "icon-glyph icon-glyph-hidden"
-                                              : "icon-glyph"
+                                          iconSkinUrl
+                                          ? "icon-glyph icon-glyph-hidden"
+                                          : "icon-glyph"
                                         }
                                       />
                                     ) : customIconUrl ? null : (
@@ -4706,36 +4537,10 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#121110;color:rgb
                   </>
                 ) : (
                   <>
-                    <section className="phone-app-pane" style={activeApp === "dwelling" || activeApp === "xiaohongshu" || activeApp === "shopping" ? { display: "none" } : undefined}>
+                    <section className="phone-app-pane" style={activeApp === "shopping" ? { display: "none" } : undefined}>
                       {renderAppBody()}
                     </section>
-                    {/* DwellingApp stays mounted while generating — auto-unmounts when idle */}
-                    {dwellingMounted && (
-                      <section className="phone-app-pane" style={activeApp !== "dwelling" ? { display: "none" } : undefined}>
-                        <DwellingApp
-                          onClose={() => setActiveApp(null)}
-                          visible={activeApp === "dwelling"}
-                          onIdle={() => { if (activeApp !== "dwelling") setDwellingMounted(false); }}
-                        />
-                      </section>
-                    )}
                   </>
-                )}
-                {xiaohongshuMounted && (
-                  <section className="phone-app-pane" style={activeApp !== "xiaohongshu" ? { display: "none" } : undefined}>
-                    <XiaohongshuApp
-                      onClose={handleCloseXiaohongshu}
-                      onNotice={setNotice}
-                      visible={activeApp === "xiaohongshu"}
-                      onBusyChange={setXiaohongshuBusy}
-                      onIdle={() => {
-                        if (activeApp !== "xiaohongshu") {
-                          setXiaohongshuBusy(false);
-                          setXiaohongshuMounted(false);
-                        }
-                      }}
-                    />
-                  </section>
                 )}
                 {shoppingMounted && (
                   <section className="phone-app-pane" style={activeApp !== "shopping" ? { display: "none" } : undefined}>
@@ -4805,13 +4610,9 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#121110;color:rgb
                             <IconGlyph
                               id={builtinIconId}
                               className={
-                                builtinIconId === "music"
-                                  ? iconSkinUrl
-                                    ? "icon-glyph icon-glyph-music icon-glyph-hidden"
-                                    : "icon-glyph icon-glyph-music"
-                                  : iconSkinUrl
-                                    ? "icon-glyph icon-glyph-hidden"
-                                    : "icon-glyph"
+                                iconSkinUrl
+                                ? "icon-glyph icon-glyph-hidden"
+                                : "icon-glyph"
                               }
                             />
                           ) : customIconUrl ? null : (

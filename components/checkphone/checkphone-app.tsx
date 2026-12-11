@@ -51,7 +51,6 @@ import { CheckPhoneDouyinPage } from "@/components/checkphone/checkphone-douyin-
 import { CheckPhoneEmailPage } from "@/components/checkphone/checkphone-email-page";
 import { CheckPhoneInstagramPage } from "@/components/checkphone/checkphone-instagram-page";
 import { CheckPhoneMessagesPage } from "@/components/checkphone/checkphone-messages-page";
-import { CheckPhoneMusicPage } from "@/components/checkphone/checkphone-music-page";
 import { CheckPhoneNotesPage } from "@/components/checkphone/checkphone-notes-page";
 import { CheckPhonePhonePage } from "@/components/checkphone/checkphone-phone-page";
 import { CheckPhonePhotosPage } from "@/components/checkphone/checkphone-photos-page";
@@ -62,7 +61,6 @@ import { CheckPhoneSteamPage } from "@/components/checkphone/checkphone-steam-pa
 import { CheckPhoneTelegramPage } from "@/components/checkphone/checkphone-telegram-page";
 import { CheckPhoneTakeoutPage } from "@/components/checkphone/checkphone-takeout-page";
 import { CheckPhoneWeiboPage } from "@/components/checkphone/checkphone-weibo-page";
-import { CheckPhoneXiaohongshuPage } from "@/components/checkphone/checkphone-xiaohongshu-page";
 import { CheckPhoneXPage } from "@/components/checkphone/checkphone-x-page";
 import { CheckPhoneYoutubePage } from "@/components/checkphone/checkphone-youtube-page";
 import { loadCharacters } from "@/lib/character-storage";
@@ -119,10 +117,8 @@ const CHECKPHONE_EMBEDDED_APP_IDS = [
   "photos",
   "browser",
   "messages",
-  "music",
   "reading",
   "weibo",
-  "xiaohongshu",
   "email",
   "douyin",
   "takeout",
@@ -240,12 +236,6 @@ const IconSolidEye = ({ size = 32 }: { size?: number | string }) => (
     <path fillRule="evenodd" d="M1.323 11.447C2.811 6.976 7.028 3.75 12.001 3.75c4.97 0 9.185 3.223 10.675 7.69.12.362.12.752 0 1.113-1.487 4.471-5.705 7.697-10.677 7.697-4.97 0-9.186-3.223-10.675-7.69a1.762 1.762 0 010-1.113zM17.25 12a5.25 5.25 0 11-10.5 0 5.25 5.25 0 0110.5 0z" clipRule="evenodd" />
   </svg>
 );
-const IconSolidHeart = ({ size = 32 }: { size?: number | string }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor">
-    <path d="M11.645 20.91l-.007-.003-.022-.012a15.247 15.247 0 01-.383-.218 25.18 25.18 0 01-4.244-3.17C4.688 15.36 2.25 12.174 2.25 8.25 2.25 5.322 4.714 3 7.688 3A5.5 5.5 0 0112 5.052 5.5 5.5 0 0116.313 3c2.973 0 5.437 2.322 5.437 5.25 0 3.925-2.438 7.111-4.739 9.256a25.175 25.175 0 01-4.244 3.17 15.247 15.247 0 01-.383.219l-.022.012-.007.004-.003.001a.752.752 0 01-.704 0l-.003-.001z" />
-  </svg>
-);
-
 function AppGlyph({ appId, size = 26, strokeWidth = 1.5 }: { appId: CheckPhoneAppId, size?: number | string; strokeWidth?: number }) {
   const common = { size, strokeWidth };
   switch (appId) {
@@ -258,12 +248,10 @@ function AppGlyph({ appId, size = 26, strokeWidth = 1.5 }: { appId: CheckPhoneAp
     case "assets": return <IconSolidBank size={size} />;
     case "notes": return <IconSolidNotes size={size} />;
     case "reading": return <IconSolidBook size={size} />;
-    case "xiaohongshu": return <IconSolidHeart size={size} />;
     case "takeout": return <IconSolidShop size={size} />;
     case "weibo": return <IconSolidEye size={size} />;
     case "douyin": return <IconSolidMusic size={size} />;
     case "email": return <IconSolidEmail size={size} />;
-    case "music": return <IconSolidMusic size={size} />;
     case "x": return <IconSolidX size={size} />;
     case "reddit": return <IconSolidGlobe size={size} />;
     case "youtube": return <IconSolidYoutube size={size} />;
@@ -280,7 +268,7 @@ function getAppIconClass(appId: CheckPhoneAppId, isDock = false) {
   const baseClass = isDock ? "cp-app-icon cp-app-icon--dock relative" : "cp-app-icon relative";
   // Interspersed distribution to ensure grey icons don't cluster in one column
   const midGreyApps: string[] = ["photos", "weibo", "steam", "telegram", "reddit"];
-  const lightGreyApps: string[] = ["messages", "bilibili", "xiaohongshu", "email", "instagram"];
+  const lightGreyApps: string[] = ["messages", "bilibili", "email", "instagram"];
   const whiteApps: string[] = ["browser", "douyin", "reading", "notes", "shopping", "assets", "youtube"];
 
   if (midGreyApps.includes(appId)) return `${baseClass} cp-app-icon--mid-grey`;
@@ -495,14 +483,10 @@ export function CheckPhoneApp({ onClose }: CheckPhoneAppProps) {
         return <CheckPhoneBrowserPage character={activeCharacter} onBack={closeSelectedApp} />;
       case "messages":
         return <CheckPhoneMessagesPage character={activeCharacter} onBack={closeSelectedApp} />;
-      case "music":
-        return <CheckPhoneMusicPage character={activeCharacter} onBack={closeSelectedApp} />;
       case "reading":
         return <CheckPhoneReadingPage character={activeCharacter} onBack={closeSelectedApp} />;
       case "weibo":
         return <CheckPhoneWeiboPage character={activeCharacter} onBack={closeSelectedApp} />;
-      case "xiaohongshu":
-        return <CheckPhoneXiaohongshuPage character={activeCharacter} onBack={closeSelectedApp} />;
       case "email":
         return <CheckPhoneEmailPage character={activeCharacter} onBack={closeSelectedApp} />;
       case "douyin":
@@ -797,30 +781,6 @@ export function CheckPhoneApp({ onClose }: CheckPhoneAppProps) {
                     {/* PAGE 1 */}
                     <div className="cp-desktop-page">
                       <div className="cp-app-grid">
-                        {/* Huge Music Widget spanning 4 columns */}
-                        <div className="cp-widget-wrapper cp-widget-wrapper--span4">
-                          <div className="cp-widget cp-w-music">
-                            <div className="cp-w-music-info">
-                              <h4>Sunflower</h4>
-                              <p className="cp-artist">- Post Malone</p>
-                              <div className="cp-lyrics">
-                                <p>Ooh, ooh, ooh, ohh (ooh)</p>
-                                <p>Needless to say, I keep a check</p>
-                              </div>
-                              <div className="cp-w-music-controls">
-                                <Shuffle size={13} strokeWidth={2.5} className="cp-music-icon-dim" />
-                                <SkipBack size={16} strokeWidth={2.5} />
-                                <Pause size={18} strokeWidth={3} />
-                                <SkipForward size={16} strokeWidth={2.5} />
-                                <Heart size={13} strokeWidth={2.5} className="cp-music-icon-dim" />
-                              </div>
-                            </div>
-                            <div className="cp-w-music-disc"></div>
-                            <div className="cp-w-tone-arm"></div>
-                          </div>
-                          <span className="cp-widget-label">Widgets</span>
-                        </div>
-                        
                         {/* Core Vitals Widget - 2x2 */}
                         <div className="cp-widget-wrapper cp-widget-wrapper--span2">
                           <div className="cp-widget cp-w-base cp-w-core">
@@ -957,7 +917,7 @@ export function CheckPhoneApp({ onClose }: CheckPhoneAppProps) {
                           <span className="cp-widget-label">iScreen</span>
                         </div>
 
-                        {/* Top Apps (slice 8 to 12) -> Game Library, Music, Xiaohongshu, Reading */}
+                        {/* Top Apps (slice 8 to 12) */}
                         {topApps.slice(8, 12).map((appId) => {
                           const spec = CHECKPHONE_APP_SPECS[appId];
                           return (

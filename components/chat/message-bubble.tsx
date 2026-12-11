@@ -42,7 +42,6 @@ interface MessageBubbleProps {
     groupSize?: number;
     onShowDetail?: (msg: ChatMessage) => void;
     characterId?: string;
-    onMusicPlay?: (title: string, artist?: string) => void;
     onActionSelect?: (text: string) => void;
     onMeetingInviteAction?: (msg: ChatMessage, action: "accept" | "decline") => void;
     displayContent?: string;
@@ -90,7 +89,7 @@ function PluginKindBubble({ msg, kind }: { msg: ChatMessage; kind: string }) {
  * Renders a message bubble based on its mediaType.
  * Falls back to ReactMarkdown for plain text messages.
  */
-export const MessageBubble = memo(function MessageBubble({ msg, onUpdate, charName, userName, onSystemMessage, groupSize, onShowDetail, characterId, onMusicPlay, onActionSelect, onMeetingInviteAction, displayContent, defaultTranslationExpanded = false }: MessageBubbleProps) {
+export const MessageBubble = memo(function MessageBubble({ msg, onUpdate, charName, userName, onSystemMessage, groupSize, onShowDetail, characterId, onActionSelect, onMeetingInviteAction, displayContent, defaultTranslationExpanded = false }: MessageBubbleProps) {
     switch (msg.mediaType) {
         case "red_packet":
             return <RedPacketBubble msg={msg} charName={charName} userName={userName} groupSize={groupSize} onShowDetail={onShowDetail} />;
@@ -117,7 +116,7 @@ export const MessageBubble = memo(function MessageBubble({ msg, onUpdate, charNa
         case "quote":
             return <QuoteBubble msg={msg} displayContent={displayContent} defaultTranslationExpanded={defaultTranslationExpanded} />;
         case "music_share":
-            return <MusicShareBubble msg={msg} onPlay={onMusicPlay} />;
+            return <MusicShareBubble msg={msg} />;
         case "media_file":
             return <MediaFileBubble msg={msg} onUpdate={onUpdate} characterId={characterId} />;
         case "xiaohongshu_note_share":
@@ -2235,14 +2234,13 @@ function MediaFileBubble({
     );
 }
 
-function MusicShareBubble({ msg, onPlay }: { msg: ChatMessage; onPlay?: (title: string, artist?: string) => void }) {
+// Music app removed: shared-music messages from history stay visible as a display-only card.
+function MusicShareBubble({ msg }: { msg: ChatMessage }) {
     const title = msg.mediaData?.musicTitle || "未知歌曲";
     const artist = msg.mediaData?.musicArtist || "";
     return (
         <div
             className="chat-music-share-card"
-            style={{ cursor: "pointer" }}
-            onClick={(e) => { e.stopPropagation(); onPlay?.(title, artist || undefined); }}
         >
             <div className="chat-music-share-body">
                 <div className="chat-music-share-cover">

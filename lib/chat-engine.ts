@@ -70,9 +70,7 @@ import { parseToolCalls, parseToolFetches, executeToolCalls, formatToolResults }
 import type { ToolCall, ToolResult } from "./tool-executor";
 import { getCustomStickerNames, getCustomStickerExample } from "./custom-sticker-storage";
 import { formatCustomAppChatDirectivesForPrompt } from "./custom-app-chat-directives";
-import { loadAllTracks } from "./music-storage";
 import { getActiveAppTags } from "./content-tag-utils";
-import { isNeteaseConfigured, getUserPlaylists, getPlaylistTracks, checkLoginStatus, loadMusicApiConfig } from "./music-service";
 import { buildCalendarScheduleMarker, getCurrentCalendarScheduleForPrompt } from "./calendar-storage";
 import { getWeekStartIso } from "./calendar-utils";
 import { buildCharacterTimeContext } from "./character-time";
@@ -1365,106 +1363,6 @@ export async function sendLLMToolRequest(
     }
 }
 
-// ── Persisted music sync data (localStorage, updated by user via sync button) ──
-const MUSIC_SYNC_KEY = "ai_phone_music_sync_v1";
-registerKvMigration(MUSIC_SYNC_KEY);
-
-type MusicSyncData = {
-    loggedIn: boolean;
-    playlistSummary: string;
-    localSummary: string;
-    syncedAt: string; // ISO date
-};
-
-function loadMusicSyncData(): MusicSyncData | null {
-    try {
-        const raw = typeof window !== "undefined" ? kvGet(MUSIC_SYNC_KEY) : null;
-        return raw ? JSON.parse(raw) : null;
-    } catch { return null; }
-}
-
-function saveMusicSyncData(data: MusicSyncData): void {
-    try { kvSet(MUSIC_SYNC_KEY, JSON.stringify(data)); } catch { }
-}
-
-export function clearMusicCloudSyncData(): void {
-    const prev = loadMusicSyncData();
-    saveMusicSyncData({
-        loggedIn: false,
-        playlistSummary: "",
-        localSummary: prev?.localSummary ?? "",
-        syncedAt: new Date().toISOString(),
-    });
-}
-
-/** Read-only: check persisted login status (no network) */
-export async function isNeteaseLoggedIn(): Promise<boolean> {
-    if (!isNeteaseConfigured()) return false;
-    return loadMusicSyncData()?.loggedIn ?? false;
-}
-
-/** Read-only: build local music list from persisted sync data (no network/IndexedDB) */
-export async function buildMusicLocalMacro(): Promise<string> {
-    return loadMusicSyncData()?.localSummary ?? "";
-}
-
-/** Read-only: build netease playlist summary from persisted sync data (no network) */
-export async function buildMusicCloudMacro(): Promise<string> {
-    return loadMusicSyncData()?.playlistSummary ?? "";
-}
-
-/**
- * Sync music data from all sources (local IndexedDB + Netease API).
- * Called by user via sync button. Persists results to localStorage.
- */
-export async function syncMusicData(): Promise<MusicSyncData> {
-    // 1. Check login status
-    let loggedIn = false;
-    if (isNeteaseConfigured()) {
-        try {
-            const cfg = loadMusicApiConfig();
-            const status = await checkLoginStatus(cfg.baseUrl);
-            loggedIn = status.loggedIn;
-        } catch { }
-    }
-
-    // 2. Build playlist summary (only if logged in)
-    let playlistSummary = "";
-    if (loggedIn) {
-        try {
-            const playlists = await getUserPlaylists();
-            const lines: string[] = [];
-            const top = playlists.slice(0, 2);
-            const trackResults = await Promise.all(top.map(pl => getPlaylistTracks(pl.id)));
-            for (let i = 0; i < top.length; i++) {
-                const songs = trackResults[i];
-                if (songs.length > 0) {
-                    lines.push(`歌单「${top[i].name}」：${songs.slice(0, 10).map(s => s.name).join("、")}`);
-                }
-            }
-            playlistSummary = lines.join("\n");
-        } catch { }
-    }
-
-    // 3. Build local music summary
-    let localSummary = "";
-    try {
-        const tracks = await loadAllTracks();
-        if (tracks.length > 0) {
-            localSummary = tracks.slice(0, 30).map(t => t.title).join("、");
-        }
-    } catch { }
-
-    const data: MusicSyncData = {
-        loggedIn,
-        playlistSummary,
-        localSummary,
-        syncedAt: new Date().toISOString(),
-    };
-    saveMusicSyncData(data);
-    return data;
-}
-
 export type ChatCompletionPart = {
     text: string;
     toolNotice?: string;
@@ -1886,18 +1784,15 @@ export async function buildChatPromptMessages(
         }
     }
 
-    const [memResults, coreResults, musicLocal, musicCloud] = await Promise.all([
+    const [memResults, coreResults] = await Promise.all([
         retrieveMemoriesForPrompt(character.id, wbActivationContext, memConfig).catch(() => null),
         retrieveCoreMemoriesForPrompt(character.id, memConfig).catch(() => null),
-        buildMusicLocalMacro(),
-        buildMusicCloudMacro(),
     ]);
 
     const longTermMemories = memResults ? formatLongTermMemories(memResults) : "";
     const coreMemories = coreResults ? formatCoreMemories(coreResults) : "";
     const scheduleSummary = buildCalendarScheduleMarker("character", character.id, getWeekStartIso(now));
     const currentSchedule = getCurrentCalendarScheduleForPrompt("character", character.id, now);
-    const musicOnlineHint = isNeteaseConfigured() ? "- 你可以推荐任何歌曲，系统会在线搜索并播放。不局限于用户本地音乐库。\n" : "\n";
     const pluginPrompt = await runChatPluginTransform("prompt.system", {
         sessionId: session.id,
         isGroup: !!session.isGroup,
@@ -1945,9 +1840,6 @@ export async function buildChatPromptMessages(
         unifiedRecentItems,
         customStickerNames: getCustomStickerNames(character.id),
         customStickerExample: getCustomStickerExample(character.id),
-        musicLocal,
-        musicCloud,
-        musicOnlineHint,
         timeContext: promptTimeContext,
         promptTimestampOptions,
         enableVision: config.enableImageRecognition,
