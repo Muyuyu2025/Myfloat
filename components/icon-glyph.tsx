@@ -33,6 +33,8 @@ import {
   mdiAccount,
   mdiHammerWrench,
   mdiStorefrontOutline,
+  mdiBroadcast,
+  mdiGift,
 } from "@mdi/js";
 
 type IconGlyphProps = {
@@ -62,6 +64,10 @@ const MDI_PATHS: Record<IconId, string> = {
   resources: mdiDatabase,
   resource_hub: mdiStorefrontOutline,
   characters: mdiAccount,
+  // 桌面实际渲染改用手绘 SVG（见 components/cute-icons.tsx），这里只作兜底/类型补全。
+  date: mdiHeart,
+  livestream: mdiBroadcast,
+  gacha: mdiGift,
 };
 
 export function IconGlyph({ id, className }: IconGlyphProps) {
