@@ -37,7 +37,7 @@ import {
   type LiveScRecord,
 } from "@/lib/livestream-storage";
 import { callLivestreamLLM, hasLivestreamBinding } from "@/lib/livestream-engine";
-import { LIVESTREAM_MASCOT_IMAGE } from "@/lib/livestream-mascot";
+import { LIVESTREAM_STAGE_IMAGE } from "@/lib/livestream-stage";
 
 type View = "home" | "live" | "settle";
 type DanmakuItem = { id: string; name: string; text: string; color?: string; isSystem?: boolean; isMe?: boolean; isGuest?: boolean };
@@ -468,7 +468,7 @@ export function LivestreamApp({ onClose }: { onClose: () => void }) {
               padding: 3px 10px;
               border: 0.5px solid rgba(255, 255, 255, 0.72);
               border-radius: 999px;
-              background: rgba(255, 255, 255, 0.74);
+              background: rgba(255, 255, 255, 0.86);
               box-shadow: 0 2px 10px rgba(190, 130, 150, 0.12);
               color: #5b4a52;
               font-size: 13px;
@@ -520,9 +520,9 @@ export function LivestreamApp({ onClose }: { onClose: () => void }) {
 
           <div style={{ position: "relative", height: 238, flexShrink: 0, overflow: "hidden", containerType: "inline-size", background: "linear-gradient(135deg, #fff7f8 0%, #fdeef4 48%, #eaf3fb 100%)", borderBottom: "0.5px solid var(--c-panel-border)" }}>
             <img
-              src={LIVESTREAM_MASCOT_IMAGE}
-              alt="小团子主播"
-              style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", objectPosition: "center 58%" }}
+              src={LIVESTREAM_STAGE_IMAGE}
+              alt="直播画面"
+              style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", objectPosition: "center" }}
             />
             <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(255,255,255,0.08), transparent 34%, transparent 72%, rgba(255,248,250,0.28))", pointerEvents: "none" }} />
             <span style={{ position: "absolute", left: 12, top: 11, zIndex: 4, display: "inline-flex", alignItems: "center", gap: 5, padding: "4px 8px", borderRadius: 999, background: "rgba(255,255,255,0.82)", fontSize: 11, fontWeight: 700, letterSpacing: 0.5, color: "#df6f96", backdropFilter: "blur(6px)" }}>
@@ -535,7 +535,7 @@ export function LivestreamApp({ onClose }: { onClose: () => void }) {
               <span key={item.id} className="dili-flying-danmaku" style={flyingDanmakuStyle(item, index)}>{item.text}</span>
             ))}
             <span style={{ position: "absolute", left: 12, bottom: 11, zIndex: 4, padding: "4px 9px", borderRadius: 999, background: "rgba(255,255,255,0.78)", color: "#75656d", fontSize: 12, backdropFilter: "blur(6px)" }}>
-              {mode === "host" ? `${character.name} · 小团子直播中` : `你 · ${character.name}当嘉宾`}
+              {mode === "host" ? `${character.name} · 直播中` : `你 · ${character.name}当嘉宾`}
             </span>
             {giftBanner ? (
               <div style={{ position: "absolute", left: "50%", bottom: 42, zIndex: 5, transform: "translateX(-50%)", maxWidth: "86%", padding: "7px 13px", border: "0.5px solid rgba(242, 139, 171, 0.35)", borderRadius: 999, background: "rgba(255,255,255,0.9)", boxShadow: "0 6px 20px rgba(190, 130, 150, 0.16)", fontSize: 13, fontWeight: 600, color: "#8a5b6d", textAlign: "center", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", backdropFilter: "blur(8px)" }}>
