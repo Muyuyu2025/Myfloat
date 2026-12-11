@@ -3,7 +3,7 @@
 // 每张卡都有恋爱剧情（恋与制作人式），纯文字版和选项版两种模式都保留、用户自选。
 // 视觉身份：扭蛋机，薰衣草紫 + 金色星光（styles/cute-apps.css）。
 import { useEffect, useState } from "react";
-import { ChevronLeft, Coins, Gift, Sparkles, Star, BookOpen, Check } from "lucide-react";
+import { ChevronLeft, Coins, BookOpen, Check } from "lucide-react";
 import { GACHA_ICON } from "@/lib/cute-icon-images";
 import { loadCharacters, createCharacter, saveCharacters } from "@/lib/character-storage";
 import type { Character } from "@/lib/character-types";
@@ -49,7 +49,7 @@ import {
 } from "@/lib/gacha-storage";
 
 type PoolId = "role" | "outfit";
-type View = "home" | "reveal" | "story" | "collection";
+type View = "home" | "pool" | "reveal" | "story" | "collection";
 
 type DrawResult = {
   poolId: PoolId;
@@ -75,62 +75,6 @@ function Stars({ rarity }: { rarity: GachaRarity }) {
       <span>{"★".repeat(rarity)}</span>
       {rarity < 5 ? <span className="ca-stars-empty">{"☆".repeat(5 - rarity)}</span> : null}
     </>
-  );
-}
-
-/** 角色池图标：粉紫扭蛋胶囊 + 金色爱心徽章，和扭蛋机身份一套。 */
-function RolePoolIcon() {
-  return (
-    <svg viewBox="0 0 48 48" width="40" height="40" aria-hidden="true">
-      <defs>
-        <linearGradient id="caPoolRoleTop" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#c4b5fd" />
-          <stop offset="100%" stopColor="#9b7ed9" />
-        </linearGradient>
-        <linearGradient id="caPoolRoleBottom" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#ffb3cd" />
-          <stop offset="100%" stopColor="#ff7ba9" />
-        </linearGradient>
-        <linearGradient id="caPoolGold" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#fcd34d" />
-          <stop offset="100%" stopColor="#e9a13b" />
-        </linearGradient>
-      </defs>
-      <path d="M7 24a15 15 0 0 0 30 0Z" fill="url(#caPoolRoleBottom)" />
-      <path d="M7 24a15 15 0 0 1 30 0Z" fill="url(#caPoolRoleTop)" />
-      <rect x="7" y="22.6" width="30" height="2.8" fill="#fff7ed" />
-      <ellipse cx="15.5" cy="15" rx="5" ry="3.2" fill="#ffffff" opacity="0.55" transform="rotate(-28 15.5 15)" />
-      <path d="M39.5 5.5l1.5 3.6 3.6 1.5-3.6 1.5-1.5 3.6-1.5-3.6-3.6-1.5 3.6-1.5Z" fill="url(#caPoolGold)" />
-      <circle cx="35" cy="35" r="8.6" fill="url(#caPoolGold)" stroke="#ffffff" strokeWidth="2.2" />
-      <path d="M35 39.2s-4.6-2.9-4.6-5.9c0-1.7 1.3-2.9 2.8-2.9 0.8 0 1.4 0.4 1.8 1 0.4-0.6 1-1 1.8-1 1.5 0 2.8 1.2 2.8 2.9 0 3-4.6 5.9-4.6 5.9Z" fill="#fff7ed" />
-    </svg>
-  );
-}
-
-/** 服装池图标：金色衣架 + 薰衣草小裙子 + 粉色蝴蝶结。 */
-function OutfitPoolIcon() {
-  return (
-    <svg viewBox="0 0 48 48" width="40" height="40" aria-hidden="true">
-      <defs>
-        <linearGradient id="caPoolDress" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#ddd6fe" />
-          <stop offset="55%" stopColor="#b79ced" />
-          <stop offset="100%" stopColor="#9b7ed9" />
-        </linearGradient>
-        <linearGradient id="caPoolGold2" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#fcd34d" />
-          <stop offset="100%" stopColor="#e9a13b" />
-        </linearGradient>
-      </defs>
-      <path d="M24 13.5V11a3.4 3.4 0 1 1 3.4-3.4" fill="none" stroke="#e9a13b" strokeWidth="2.4" strokeLinecap="round" />
-      <path d="M24 13.5 10.5 21.5a2 2 0 0 0 1 3.7h25a2 2 0 0 0 1-3.7Z" fill="none" stroke="#e9a13b" strokeWidth="2.4" strokeLinejoin="round" />
-      <path d="M19.5 17.5c1.4 1.6 7.6 1.6 9 0l1.2 6.2 4.8 13.6c.3 1-.4 2-1.5 2H15c-1.1 0-1.8-1-1.5-2l4.8-13.6Z" fill="url(#caPoolDress)" />
-      <path d="M14.2 36.6c3.2 1.8 6.4 2.7 9.8 2.7s6.6-.9 9.8-2.7l.7 2c.3 1-.4 2-1.5 2H15c-1.1 0-1.8-1-1.5-2Z" fill="url(#caPoolGold2)" opacity="0.9" />
-      <path d="M24 25.5 18.8 22.6c-.9-.5-2 .2-2 1.3v2.6c0 1.1 1.1 1.8 2 1.3Z" fill="#ff7ba9" />
-      <path d="M24 25.5l5.2-2.9c.9-.5 2 .2 2 1.3v2.6c0 1.1-1.1 1.8-2 1.3Z" fill="#ff7ba9" />
-      <circle cx="24" cy="25.5" r="1.9" fill="#ff5c8a" />
-      <path d="M8.5 8.5l1.1 2.7 2.7 1.1-2.7 1.1L8.5 16.1 7.4 13.4 4.7 12.3l2.7-1.1Z" fill="url(#caPoolGold2)" />
-    </svg>
   );
 }
 
@@ -345,99 +289,98 @@ export function GachaApp({ onClose }: { onClose: () => void }) {
       {notice ? <div className="ca-notice">{notice}</div> : null}
 
       {view === "home" ? (
-        <div className="ca-scroll">
-          <div className="ca-hero">
-            <span className="ca-sparkle" style={{ top: 14, right: "36%", fontSize: 15, color: "#e9b949" }}>✦</span>
-            <span className="ca-sparkle" style={{ bottom: 16, left: "48%", fontSize: 12, color: "#9b7ed9", animationDelay: "0.9s" }}>✦</span>
-            <div className="ca-hero-row">
-              <img src={GACHA_ICON} alt="扭蛋机" className="ca-hero-mascot" draggable={false} />
-              <div style={{ minWidth: 0 }}>
-                <div className="ca-hero-title">摇一摇扭蛋机</div>
-                <div className="ca-hero-text">攒够金币就来扭一颗，说不定金色传说正等着你。</div>
-              </div>
-            </div>
+        <div className="ca-scroll ca-min-home ca-min-home--gacha">
+          <div className="ca-min-tabs" aria-label="选择卡池">
+            <button type="button" onClick={() => setPool("role")} className={pool === "role" ? "ca-min-tab ca-min-tab--active" : "ca-min-tab"}>角色池</button>
+            <button type="button" onClick={() => setPool("outfit")} className={pool === "outfit" ? "ca-min-tab ca-min-tab--active" : "ca-min-tab"}>服装池</button>
           </div>
 
+          <div className="ca-min-protagonist">
+            <img src={GACHA_ICON} alt="扭蛋机" className="ca-min-mascot ca-min-mascot--gacha" draggable={false} />
+            <div className="ca-min-title">摇一摇扭蛋机</div>
+            <div className="ca-min-subtitle">把好运和可爱，装进口袋里</div>
+          </div>
+
+          <div className="ca-min-draw-actions">
+            <button type="button" disabled={coins < GACHA_SINGLE_COST} onClick={() => doDraw(1)} className="ca-min-draw ca-min-draw--single">
+              单抽 <span>{GACHA_SINGLE_COST} 金币</span>
+            </button>
+            <button type="button" disabled={coins < GACHA_TEN_COST} onClick={() => doDraw(10)} className="ca-min-draw ca-min-draw--ten">
+              十连 <span>{GACHA_TEN_COST} 金币</span>
+            </button>
+          </div>
+          {coins < GACHA_SINGLE_COST ? <div className="ca-min-warning">金币不足，去约会或直播赚金币。</div> : null}
+          <div className="ca-min-meta">
+            {coins} 金币 · {pool === "role" ? `角色池保底 ${pity.pityRole}/${GACHA_PITY_ROLE}` : `服装池保底 ${pity.pityOutfit}/${GACHA_PITY_OUTFIT}`}
+          </div>
           {!dailyClaimed ? (
-            <button type="button" onClick={() => { const r = claimDailyBonus(); setDailyClaimed(true); setCoins(r.balance); setNotice(`领取了每日奖励 +200 金币！`); }} className="ca-btn ca-btn--gold ca-btn--block">
-              🎁 领取今日奖励 +200 金币
+            <button type="button" className="ca-min-text-link ca-min-daily" onClick={() => { const r = claimDailyBonus(); setDailyClaimed(true); setCoins(r.balance); setNotice(`领取了每日奖励 +200 金币！`); }}>
+              领取今日奖励 +200 金币
             </button>
           ) : null}
-
-          <div className="ca-pool-grid">
-            <button type="button" onClick={() => setPool("role")} className={`ca-pool-card ca-pool-card--role${pool === "role" ? " ca-pool-card--selected" : ""}`}>
-              <span className="ca-pool-icon"><RolePoolIcon /></span>
-              <div className="ca-pool-name">角色池</div>
-              <div className="ca-pool-desc">12 名角色 + 你的 {ownCharacters.length} 名 · 保底 {pity.pityRole}/{GACHA_PITY_ROLE} 抽必出 5 星</div>
-              <div className="ca-pity">
-                <span className="ca-pity-track"><span className="ca-pity-fill" style={{ width: `${Math.min(100, (pity.pityRole / GACHA_PITY_ROLE) * 100)}%` }} /></span>
-              </div>
-            </button>
-            <button type="button" onClick={() => setPool("outfit")} className={`ca-pool-card ca-pool-card--outfit${pool === "outfit" ? " ca-pool-card--selected" : ""}`}>
-              <span className="ca-pool-icon"><OutfitPoolIcon /></span>
-              <div className="ca-pool-name">服装池</div>
-              <div className="ca-pool-desc">18 件衣服 + 你的 {ownOutfitCards.length} 件 · 保底 {pity.pityOutfit}/{GACHA_PITY_OUTFIT} 抽必出 5 星</div>
-              <div className="ca-pity">
-                <span className="ca-pity-track"><span className="ca-pity-fill" style={{ width: `${Math.min(100, (pity.pityOutfit / GACHA_PITY_OUTFIT) * 100)}%` }} /></span>
-              </div>
-            </button>
+          <div className="ca-min-links">
+            <button type="button" className="ca-min-text-link" onClick={() => setView("pool")}>看看池子</button>
+            <span aria-hidden="true">·</span>
+            <button type="button" className="ca-min-text-link" onClick={() => setView("collection")}>我的收藏</button>
           </div>
+        </div>
+      ) : null}
 
-          <div className="ca-card">
-            <h3 className="ca-section-title">{pool === "role" ? "角色一览" : "服装一览"}</h3>
-            <div className="ca-pool-chips">
-              {pool === "role" ? (<>
-                {GACHA_CHARACTERS.map(card => (
-                  <span key={card.id} className={`ca-pool-chip ca-pool-chip--r${card.rarity}`}>
-                    <span className="ca-stars"><Stars rarity={card.rarity} /></span> {card.name}
-                  </span>
-                ))}
-                {getOwnCharacterCards(ownCharacters).map(card => (
-                  <span key={card.id} className={`ca-pool-chip ca-pool-chip--r${card.rarity}`}>
-                    <span className="ca-stars"><Stars rarity={card.rarity} /></span> {card.name}（你的）
-                  </span>
-                ))}
-              </>) : (<>
-                {GACHA_OUTFITS.map(card => (
-                  <span key={card.id} className={`ca-pool-chip ca-pool-chip--r${card.rarity}`}>
-                    <span className="ca-stars"><Stars rarity={card.rarity} /></span> {card.name}（{getPoolCharacter(card.characterId)?.name}）
-                  </span>
-                ))}
-                {ownOutfitCards.map(card => (
-                  <span key={card.id} className={`ca-pool-chip ca-pool-chip--r${card.rarity}`}>
-                    <span className="ca-stars"><Stars rarity={card.rarity} /></span> {card.name}
-                  </span>
-                ))}
-              </>)}
-            </div>
+      {view === "pool" ? (
+        <div className="ca-scroll ca-min-page">
+          <div className="ca-min-page-head">
+            <div className="ca-min-page-title">看看池子</div>
+            <div className="ca-min-page-sub">{pool === "role" ? `12 名角色 + 你的 ${ownCharacters.length} 名` : `18 件衣服 + 你的 ${ownOutfitCards.length} 件`}</div>
           </div>
-
-          <div className="ca-draw-row">
-            <button type="button" disabled={coins < GACHA_SINGLE_COST} onClick={() => doDraw(1)} className={`ca-btn ca-draw-btn ${coins < GACHA_SINGLE_COST ? "ca-btn--disabled" : "ca-btn--primary"}`}>
-              单抽 <span className="ca-draw-cost">🪙100</span>
-            </button>
-            <button type="button" disabled={coins < GACHA_TEN_COST} onClick={() => doDraw(10)} className={`ca-btn ca-draw-btn ${coins < GACHA_TEN_COST ? "ca-btn--disabled" : "ca-btn--gold"}`}>
-              十连 <span className="ca-draw-cost">🪙900</span>
-            </button>
+          <div className="ca-min-tabs" aria-label="选择卡池">
+            <button type="button" onClick={() => setPool("role")} className={pool === "role" ? "ca-min-tab ca-min-tab--active" : "ca-min-tab"}>角色池</button>
+            <button type="button" onClick={() => setPool("outfit")} className={pool === "outfit" ? "ca-min-tab ca-min-tab--active" : "ca-min-tab"}>服装池</button>
           </div>
-          {coins < GACHA_SINGLE_COST ? <div style={{ fontSize: 12, color: "#b91c1c", textAlign: "center" }}>金币不足，去约会/直播赚金币。</div> : null}
-          <div className="ca-rates-note">
-            概率：3 星 70% · 4 星 27% · 5 星 3%<br />十连必出至少 1 张 4 星或以上 · 角色池 60 抽保底 5 星 · 服装池 50 抽保底 5 星（保底只针对 5 星）<br />你的角色卡统一算 4 星，抽到奖励好感 +5、一件专属衣服和专属恋爱剧情；你的衣服分日常装 3 星、约会装/节日装 4 星<br />重复的卡返还金币（角色 3星30 / 4星100 / 5星300；衣服 3星20 / 4星60 / 5星200）
-          </div>
-
-          <button type="button" onClick={() => setView("collection")} className="ca-collection-btn">
-            📚 我的卡册（{ownedRoleCards.length + drawnOwnCharacters.length} 名角色 · {ownedOutfits.length} 件衣服）
-          </button>
-
-          {history.length > 0 ? (
-            <div className="ca-card">
-              <h3 className="ca-section-title">最近抽到的</h3>
-              {history.map(entry => (
-                <div key={entry.id} className="ca-history-row">
-                  <span className="ca-history-main"><span className="ca-stars" style={{ color: RARITY_META[entry.rarity].color }}><Stars rarity={entry.rarity} /></span> {entry.itemName}</span>
-                  <span className="ca-history-side" style={{ color: entry.isNew ? "#16a34a" : "#9a8bb8" }}>{entry.note ?? (entry.isNew ? "新！" : `返还 ${entry.refundCoins} 金币`)}</span>
+          <div className="ca-min-list">
+            {pool === "role" ? (<>
+              {GACHA_CHARACTERS.map(card => (
+                <div key={card.id} className="ca-min-list-row">
+                  <span>{card.name}</span>
+                  <span className={`ca-stars ca-min-stars ca-min-stars--r${card.rarity}`}><Stars rarity={card.rarity} /></span>
                 </div>
               ))}
+              {getOwnCharacterCards(ownCharacters).map(card => (
+                <div key={card.id} className="ca-min-list-row">
+                  <span>{card.name} <span className="ca-min-muted">你的</span></span>
+                  <span className={`ca-stars ca-min-stars ca-min-stars--r${card.rarity}`}><Stars rarity={card.rarity} /></span>
+                </div>
+              ))}
+            </>) : (<>
+              {GACHA_OUTFITS.map(card => (
+                <div key={card.id} className="ca-min-list-row">
+                  <span>{card.name} <span className="ca-min-muted">{getPoolCharacter(card.characterId)?.name}专属</span></span>
+                  <span className={`ca-stars ca-min-stars ca-min-stars--r${card.rarity}`}><Stars rarity={card.rarity} /></span>
+                </div>
+              ))}
+              {ownOutfitCards.map(card => (
+                <div key={card.id} className="ca-min-list-row">
+                  <span>{card.name}</span>
+                  <span className={`ca-stars ca-min-stars ca-min-stars--r${card.rarity}`}><Stars rarity={card.rarity} /></span>
+                </div>
+              ))}
+            </>)}
+          </div>
+          <div className="ca-min-note">
+            概率：3 星 70% · 4 星 27% · 5 星 3%。十连必出至少 1 张 4 星或以上；角色池 60 抽、服装池 50 抽保底 5 星，保底只针对 5 星。
+            你的角色卡统一算 4 星，抽到奖励好感 +5、一件专属衣服和专属恋爱剧情；你的衣服分日常装 3 星、约会装/节日装 4 星。
+            重复的卡返还金币（角色 3星30 / 4星100 / 5星300；衣服 3星20 / 4星60 / 5星200）。
+          </div>
+          {history.length > 0 ? (
+            <div className="ca-min-section">
+              <h3 className="ca-min-section-title">最近抽到的</h3>
+              <div className="ca-min-list">
+                {history.map(entry => (
+                  <div key={entry.id} className="ca-min-list-row">
+                    <span><span className="ca-stars ca-min-stars" style={{ color: RARITY_META[entry.rarity].color }}><Stars rarity={entry.rarity} /></span> {entry.itemName}</span>
+                    <span className="ca-min-muted">{entry.note ?? (entry.isNew ? "新" : `返还 ${entry.refundCoins} 金币`)}</span>
+                  </div>
+                ))}
+              </div>
             </div>
           ) : null}
         </div>
@@ -446,7 +389,7 @@ export function GachaApp({ onClose }: { onClose: () => void }) {
       {view === "reveal" ? (
         <div className="ca-scroll">
           <div className={`ca-reveal-title${results.some(r => r.rarity === 5) ? " ca-reveal-title--legend" : ""}`}>
-            {results.some(r => r.rarity === 5) ? "✨ 金色传说！抽到了 5 星！✨" : "抽卡完成！"}
+            {results.some(r => r.rarity === 5) ? "金色传说 · 5 星" : "抽卡完成！"}
           </div>
           <div className={`ca-reveal-grid${results.length === 1 ? " ca-reveal-grid--single" : ""}`}>
             {results.map((result, i) => {
@@ -463,7 +406,7 @@ export function GachaApp({ onClose }: { onClose: () => void }) {
                   {result.poolId === "role" && result.avatar ? (
                     <img src={result.avatar} alt={result.itemName} className="ca-gacha-avatar" />
                   ) : (
-                    <div className="ca-gacha-emoji">{result.poolId === "role" ? "👤" : "👗"}</div>
+                    <img src={GACHA_ICON} alt="扭蛋机" className="ca-gacha-mascot" draggable={false} />
                   )}
                   <div className="ca-gacha-name">{result.itemName}</div>
                   <div className="ca-gacha-sub">
@@ -594,7 +537,7 @@ export function GachaApp({ onClose }: { onClose: () => void }) {
                   const read = hasReadStory(getStoryIdForCard(resolved.outfitId));
                   return (
                     <div key={instanceId} className={`ca-collection-card ca-gacha-card--r${resolved.rarity}`}>
-                      <span className="ca-gacha-emoji" style={{ background: RARITY_META[resolved.rarity].bg }}>👗</span>
+                      <img src={GACHA_ICON} alt="扭蛋机" className="ca-collection-mascot" draggable={false} />
                       <div className="ca-collection-name">{resolved.name} · {resolved.color}</div>
                       <div className="ca-collection-sub">{characterName} 专属 · <span className="ca-stars" style={{ color: RARITY_META[resolved.rarity].color }}><Stars rarity={resolved.rarity} /></span></div>
                       <button type="button" onClick={() => openStory(resolved.outfitId, `${characterName}·${resolved.name}`)} className="ca-story-btn">

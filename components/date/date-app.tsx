@@ -358,89 +358,64 @@ export function DateApp({ onClose }: { onClose: () => void }) {
       {notice ? <div className="ca-notice">{notice}</div> : null}
 
       {view === "home" ? (
-        <div className="ca-scroll">
-          <div className="ca-hero">
-            <span className="ca-sparkle" style={{ top: 14, right: "38%", fontSize: 15 }}>✦</span>
-            <span className="ca-float-heart" style={{ bottom: 10, left: "38%", fontSize: 13 }}>♥</span>
-            <span className="ca-float-heart" style={{ bottom: 8, left: "52%", fontSize: 10, animationDelay: "1.2s" }}>♥</span>
-            <span className="ca-float-heart" style={{ bottom: 12, right: "18%", fontSize: 12, animationDelay: "2.1s" }}>♥</span>
-            <span className="ca-wax-seal">♥</span>
-            <div className="ca-hero-row">
-              <img src={DATE_ICON} alt="情书信封" className="ca-hero-mascot" draggable={false} />
-              <div style={{ minWidth: 0 }}>
-                <div className="ca-hero-title">递一封情书给喜欢的人</div>
-                <div className="ca-hero-text">选一位角色发出邀约。好感度到 50 TA 才会答应；被拒绝的话，1 天内不能再约 TA。</div>
-              </div>
-            </div>
+        <div className="ca-scroll ca-min-home ca-min-home--date">
+          <div className="ca-min-protagonist ca-min-protagonist--date">
+            <img src={DATE_ICON} alt="情书信封" className="ca-min-mascot ca-min-mascot--date" draggable={false} />
+            <div className="ca-min-title">想约谁？</div>
+            <div className="ca-min-subtitle">好感度到 50，TA 才会答应；被拒绝的话，1 天内不能再约 TA。</div>
           </div>
 
           {characters.length === 0 ? (
-            <div className="ca-empty">还没有角色，先去“角色”页创建一个角色，再回来约会吧。</div>
-          ) : characters.map((char, index) => {
-            const affection = getAffection(char.id);
-            const remaining = getInviteCooldownRemainingMs(char.id);
-            return (
-              <div key={char.id} className="ca-char-card" style={{ animationDelay: `${index * 60}ms` }}>
-                {char.avatar ? (
-                  <img src={char.avatar} alt={char.name} className="ca-avatar" style={{ width: 54, height: 54 }} />
-                ) : (
-                  <span className="ca-avatar-fallback" style={{ width: 54, height: 54, fontSize: 22 }}>{char.name.slice(0, 1)}</span>
-                )}
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div className="ca-char-name">{char.name}</div>
-                  <div className="ca-affection" style={{ marginTop: 7 }}>
-                    <Heart size={14} color="#e0789a" fill="#e0789a" />
-                    <span className="ca-affection-track">
-                      <span className="ca-affection-fill" style={{ width: `${affection}%` }} />
-                    </span>
-                    <span className="ca-affection-num">{affection}</span>
+            <div className="ca-min-empty">还没有角色，先去“角色”页创建一个角色，再回来约会吧。</div>
+          ) : (
+            <div className="ca-min-list ca-min-character-list">
+              {characters.map(char => {
+                const affection = getAffection(char.id);
+                const remaining = getInviteCooldownRemainingMs(char.id);
+                return (
+                  <div key={char.id} className="ca-min-character-row">
+                    {char.avatar ? (
+                      <img src={char.avatar} alt={char.name} className="ca-min-avatar" />
+                    ) : (
+                      <span className="ca-min-avatar ca-min-avatar--fallback">{char.name.slice(0, 1)}</span>
+                    )}
+                    <div className="ca-min-character-main">
+                      <div className="ca-min-character-name">{char.name}</div>
+                      <div className="ca-min-affection">
+                        <span className="ca-min-affection-track"><span style={{ width: `${affection}%` }} /></span>
+                        <span>{affection}</span>
+                      </div>
+                      {remaining > 0 ? <div className="ca-min-cooldown">冷却中，{formatCooldown(remaining)}后才能再约</div> : null}
+                    </div>
+                    <button type="button" className="ca-min-invite" onClick={() => invite(char)} disabled={remaining > 0}>邀约</button>
                   </div>
-                  {remaining > 0 ? (
-                    <span className="ca-cooldown-chip"><Clock size={11} /> 冷却中，{formatCooldown(remaining)}后才能再约</span>
-                  ) : null}
-                </div>
-                <button
-                  type="button"
-                  className="ca-invite-btn"
-                  onClick={() => invite(char)}
-                  disabled={remaining > 0}
-                >
-                  <Heart size={14} fill="currentColor" /> 邀约
-                </button>
-              </div>
-            );
-          })}
+                );
+              })}
+            </div>
+          )}
 
           {history.length > 0 ? (
-            <div className="ca-card">
-              <h3 className="ca-section-title">约会记录</h3>
-              {history.map(entry => (
-                <div key={entry.id} className="ca-history-row">
-                  <span className="ca-history-main">和{entry.characterName}的约会 · {entry.rounds} 轮{entry.endingUnlocked ? " · 已解锁结尾" : ""}</span>
-                  <span className="ca-history-side">+{entry.affectionDelta} 好感</span>
-                </div>
-              ))}
+            <div className="ca-min-section">
+              <h3 className="ca-min-section-title">约会记录</h3>
+              <div className="ca-min-list">
+                {history.map(entry => (
+                  <div key={entry.id} className="ca-min-list-row">
+                    <span>和{entry.characterName}的约会 · {entry.rounds} 轮{entry.endingUnlocked ? " · 已解锁结尾" : ""}</span>
+                    <span className="ca-min-muted">+{entry.affectionDelta} 好感</span>
+                  </div>
+                ))}
+              </div>
             </div>
           ) : null}
         </div>
       ) : null}
 
       {view === "setup" && character ? (
-        <div className="ca-scroll">
-          <div className="ca-hero">
-            <span className="ca-sparkle" style={{ top: 12, right: 22, fontSize: 15 }}>✦</span>
-            <span className="ca-sparkle" style={{ bottom: 14, right: "34%", fontSize: 12, animationDelay: "0.8s" }}>♥</span>
-            <div className="ca-hero-row">
-              {character.avatar ? (
-                <img src={character.avatar} alt={character.name} className="ca-avatar" style={{ width: 62, height: 62 }} />
-              ) : (
-                <span className="ca-avatar-fallback" style={{ width: 62, height: 62, fontSize: 26 }}>{character.name.slice(0, 1)}</span>
-              )}
-              <div style={{ minWidth: 0 }}>
-                <div className="ca-hero-title">{character.name} 答应了你的邀约！</div>
-                <div className="ca-hero-text">选个地方，再挑一身衣服，就可以出发了。</div>
-              </div>
-            </div>
+        <div className="ca-scroll ca-min-page">
+          <div className="ca-min-page-head">
+            {character.avatar ? <img src={character.avatar} alt={character.name} className="ca-min-avatar ca-min-avatar--large" /> : <span className="ca-min-avatar ca-min-avatar--fallback ca-min-avatar--large">{character.name.slice(0, 1)}</span>}
+            <div className="ca-min-page-title">{character.name} 答应了</div>
+            <div className="ca-min-page-sub">选个地方，再挑一身衣服，就可以出发了。</div>
           </div>
 
           <div>
@@ -605,11 +580,11 @@ export function DateApp({ onClose }: { onClose: () => void }) {
       {view === "settle" && settle ? (
         <div className="ca-scroll">
           <div className="ca-settle-hero">
-            <img src={DATE_ICON} alt="情书信封" className="ca-hero-mascot" style={{ width: 76, height: 76, margin: "0 auto 10px", display: "block", position: "relative" }} draggable={false} />
+            <img src={DATE_ICON} alt="情书信封" className="ca-min-settle-mascot" draggable={false} />
             <div className="ca-settle-title">约会结束</div>
             <div className="ca-settle-sub">和{settle.characterName}在{settle.spotName} · 聊了 {settle.rounds} 轮 · 送了 {settle.gifts} 次礼物</div>
           </div>
-          <div className="ca-card">
+          <div className="ca-min-settle-list">
             <div className="ca-row"><span className="ca-row-label">地点基础好感</span><span className="ca-row-value">+{settle.baseAffection}</span></div>
             <div className="ca-row"><span className="ca-row-label">满 6 轮奖励</span><span className="ca-row-value">+{settle.roundsBonus}</span></div>
             <div className="ca-row"><span className="ca-row-label">送礼好感</span><span className="ca-row-value">+{settle.giftAffection}</span></div>

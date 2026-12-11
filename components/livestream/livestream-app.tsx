@@ -426,115 +426,74 @@ export function LivestreamApp({ onClose }: { onClose: () => void }) {
       {notice ? <div className="ca-notice">{notice}</div> : null}
 
       {view === "home" ? (
-        <div className="ca-scroll">
-          <div className="ca-hero">
-            <span className="ca-sparkle" style={{ top: 14, right: "38%", fontSize: 15 }}>✦</span>
-            <span className="ca-sparkle" style={{ bottom: 16, left: "46%", fontSize: 12, animationDelay: "0.9s" }}>♥</span>
-            <div className="ca-hero-row">
-              <img src={LIVESTREAM_ICON} alt="小团子" className="ca-hero-mascot" draggable={false} />
-              <div style={{ minWidth: 0 }}>
-                <div className="ca-hero-title">欢迎来到嘀哩嘀哩直播间</div>
-                <div className="ca-hero-text">角色开播你来看，或者你开播、角色来当嘉宾，都可以。</div>
-              </div>
-            </div>
+        <div className="ca-scroll ca-min-home ca-min-home--live">
+          <div className="ca-min-protagonist ca-min-protagonist--live">
+            <img src={LIVESTREAM_ICON} alt="小团子" className="ca-min-mascot ca-min-mascot--live" draggable={false} />
+            <div className="ca-min-title">小舞台准备好了</div>
+            <div className="ca-min-subtitle">角色开播你来看，或者你开播、角色来当嘉宾。</div>
           </div>
 
-          <div className="ca-mode-card">
-            <div className="ca-mode-title"><span className="ca-mode-badge">🎙️</span> 角色开播 · 你看</div>
-            <div className="ca-char-picker">
+          <section className="ca-min-mode">
+            <div className="ca-min-mode-head">
+              <h3>角色开播</h3>
+              <span>你看</span>
+            </div>
+            <div className="ca-min-list">
               {characters.map(char => (
-                <button
-                  key={char.id}
-                  type="button"
-                  onClick={() => setSelectedId(char.id)}
-                  className={`ca-char-pick${selectedId === char.id ? " ca-char-pick--selected" : ""}`}
-                >
-                  {char.avatar ? (
-                    <img src={char.avatar} alt={char.name} className="ca-avatar" style={{ width: 46, height: 46 }} />
-                  ) : (
-                    <span className="ca-avatar-fallback" style={{ width: 46, height: 46, fontSize: 19 }}>{char.name.slice(0, 1)}</span>
-                  )}
-                  <span className="ca-char-pick-name">{char.name}</span>
-                  <span className="ca-char-pick-affection"><Heart size={11} fill="currentColor" /> {getAffection(char.id)}</span>
+                <button key={char.id} type="button" onClick={() => setSelectedId(char.id)} className={`ca-min-character-row ca-min-character-row--button${selectedId === char.id ? " ca-min-character-row--selected" : ""}`}>
+                  {char.avatar ? <img src={char.avatar} alt={char.name} className="ca-min-avatar" /> : <span className="ca-min-avatar ca-min-avatar--fallback">{char.name.slice(0, 1)}</span>}
+                  <span className="ca-min-character-main"><span className="ca-min-character-name">{char.name}</span></span>
+                  <span className="ca-min-muted">好感 {getAffection(char.id)}</span>
                 </button>
               ))}
             </div>
-            <input
-              className="ca-input"
-              value={title}
-              onChange={e => setTitle(e.target.value)}
-              placeholder="直播间标题（默认：{名字}的直播间）"
-              style={{ marginBottom: 10 }}
-            />
-            <button
-              type="button"
-              disabled={!selectedId}
-              onClick={() => { const char = characters.find(c => c.id === selectedId); if (char) startLive("host", char, title); }}
-              className={`ca-btn ca-btn--block ${selectedId ? "ca-btn--primary" : "ca-btn--disabled"}`}
-            >
-              开播
-            </button>
-          </div>
+            <input className="ca-input ca-min-title-input" value={title} onChange={e => setTitle(e.target.value)} placeholder="直播间标题（可不填）" />
+            <button type="button" disabled={!selectedId} onClick={() => { const char = characters.find(c => c.id === selectedId); if (char) startLive("host", char, title); }} className="ca-min-start">开播</button>
+          </section>
 
-          <div className="ca-mode-card" style={{ animationDelay: "70ms" }}>
-            <div className="ca-mode-title"><span className="ca-mode-badge">📹</span> 我开播 · 角色当嘉宾</div>
-            <div className="ca-char-picker">
+          <section className="ca-min-mode">
+            <div className="ca-min-mode-head">
+              <h3>我开播</h3>
+              <span>角色当嘉宾</span>
+            </div>
+            <div className="ca-min-list">
               {characters.map(char => (
-                <button
-                  key={char.id}
-                  type="button"
-                  onClick={() => setGuestId(char.id)}
-                  className={`ca-char-pick${guestId === char.id ? " ca-char-pick--selected" : ""}`}
-                >
-                  {char.avatar ? (
-                    <img src={char.avatar} alt={char.name} className="ca-avatar" style={{ width: 46, height: 46 }} />
-                  ) : (
-                    <span className="ca-avatar-fallback" style={{ width: 46, height: 46, fontSize: 19 }}>{char.name.slice(0, 1)}</span>
-                  )}
-                  <span className="ca-char-pick-name">{char.name}</span>
-                  <span className="ca-char-pick-affection">当嘉宾</span>
+                <button key={char.id} type="button" onClick={() => setGuestId(char.id)} className={`ca-min-character-row ca-min-character-row--button${guestId === char.id ? " ca-min-character-row--selected" : ""}`}>
+                  {char.avatar ? <img src={char.avatar} alt={char.name} className="ca-min-avatar" /> : <span className="ca-min-avatar ca-min-avatar--fallback">{char.name.slice(0, 1)}</span>}
+                  <span className="ca-min-character-main"><span className="ca-min-character-name">{char.name}</span></span>
+                  <span className="ca-min-muted">嘉宾</span>
                 </button>
               ))}
             </div>
-            <button
-              type="button"
-              disabled={!guestId}
-              onClick={() => { const char = characters.find(c => c.id === guestId); if (char) startLive("guest", char, title || "我的直播间"); }}
-              className={`ca-btn ca-btn--block ${guestId ? "ca-btn--primary" : "ca-btn--disabled"}`}
-            >
-              我要开播
-            </button>
-          </div>
+            <button type="button" disabled={!guestId} onClick={() => { const char = characters.find(c => c.id === guestId); if (char) startLive("guest", char, title || "我的直播间"); }} className="ca-min-start">我要开播</button>
+          </section>
 
           {follows.length > 0 ? (
-            <div className="ca-card">
-              <h3 className="ca-section-title">我的关注</h3>
-              {follows.map(follow => (
-                <div key={follow.characterId} className="ca-history-row">
-                  <span className="ca-history-main">{follow.characterName}</span>
-                  <button
-                    type="button"
-                    className="ca-chip"
-                    style={{ padding: "5px 13px", fontSize: 12.5, color: "#d6336c", fontWeight: 700 }}
-                    onClick={() => { const char = characters.find(c => c.id === follow.characterId); if (char) { setSelectedId(char.id); startLive("host", char, `${char.name}的直播间`); } }}
-                  >
-                    进直播间
-                  </button>
-                </div>
-              ))}
-            </div>
+            <section className="ca-min-section">
+              <h3 className="ca-min-section-title">我的关注</h3>
+              <div className="ca-min-list">
+                {follows.map(follow => (
+                  <div key={follow.characterId} className="ca-min-list-row">
+                    <span>{follow.characterName}</span>
+                    <button type="button" className="ca-min-text-link" onClick={() => { const char = characters.find(c => c.id === follow.characterId); if (char) { setSelectedId(char.id); startLive("host", char, `${char.name}的直播间`); } }}>进直播间</button>
+                  </div>
+                ))}
+              </div>
+            </section>
           ) : null}
 
           {history.length > 0 ? (
-            <div className="ca-card">
-              <h3 className="ca-section-title">直播记录</h3>
-              {history.map(entry => (
-                <div key={entry.id} className="ca-history-row">
-                  <span className="ca-history-main">{entry.mode === "guest" ? "我开播" : `${entry.characterName}开播`} · {entry.title}</span>
-                  <span className="ca-history-side">+{entry.affectionDelta} 好感</span>
-                </div>
-              ))}
-            </div>
+            <section className="ca-min-section">
+              <h3 className="ca-min-section-title">直播记录</h3>
+              <div className="ca-min-list">
+                {history.map(entry => (
+                  <div key={entry.id} className="ca-min-list-row">
+                    <span>{entry.mode === "guest" ? "我开播" : `${entry.characterName}开播`} · {entry.title}</span>
+                    <span className="ca-min-muted">+{entry.affectionDelta} 好感</span>
+                  </div>
+                ))}
+              </div>
+            </section>
           ) : null}
         </div>
       ) : null}
@@ -587,7 +546,7 @@ export function LivestreamApp({ onClose }: { onClose: () => void }) {
               <span className="ca-burst" style={{ left: "30%", top: 0, ["--bx" as string]: "-6px", ["--by" as string]: "-32px", animationDelay: "0.08s" }}>♥</span>
               <span className="ca-burst" style={{ right: "28%", top: 0, ["--bx" as string]: "8px", ["--by" as string]: "-30px", animationDelay: "0.05s" }}>✦</span>
               <span className="ca-burst" style={{ right: "10%", top: 2, ["--bx" as string]: "18px", ["--by" as string]: "-22px", animationDelay: "0.12s" }}>⭐</span>
-              <span>🎉 {giftBanner}</span>
+              <span>{giftBanner}</span>
             </div>
           ) : null}
           <div ref={scrollRef} className="ca-danmaku">
@@ -685,7 +644,7 @@ export function LivestreamApp({ onClose }: { onClose: () => void }) {
       {view === "settle" && settle ? (
         <div className="ca-scroll">
           <div className="ca-settle-hero">
-            <img src={LIVESTREAM_ICON} alt="小团子" className="ca-hero-mascot" style={{ width: 76, height: 76, margin: "0 auto 10px", display: "block", position: "relative" }} draggable={false} />
+            <img src={LIVESTREAM_ICON} alt="小团子" className="ca-min-settle-mascot" draggable={false} />
             <div className="ca-settle-title">下播啦</div>
             <div className="ca-settle-sub">{settle.mode === "guest" ? "我开播" : `${settle.characterName}开播`} · {settle.title}</div>
           </div>
