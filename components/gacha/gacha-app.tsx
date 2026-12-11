@@ -78,6 +78,62 @@ function Stars({ rarity }: { rarity: GachaRarity }) {
   );
 }
 
+/** 角色池图标：粉紫扭蛋胶囊 + 金色爱心徽章，和扭蛋机身份一套。 */
+function RolePoolIcon() {
+  return (
+    <svg viewBox="0 0 48 48" width="40" height="40" aria-hidden="true">
+      <defs>
+        <linearGradient id="caPoolRoleTop" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#c4b5fd" />
+          <stop offset="100%" stopColor="#9b7ed9" />
+        </linearGradient>
+        <linearGradient id="caPoolRoleBottom" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#ffb3cd" />
+          <stop offset="100%" stopColor="#ff7ba9" />
+        </linearGradient>
+        <linearGradient id="caPoolGold" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#fcd34d" />
+          <stop offset="100%" stopColor="#e9a13b" />
+        </linearGradient>
+      </defs>
+      <path d="M7 24a15 15 0 0 0 30 0Z" fill="url(#caPoolRoleBottom)" />
+      <path d="M7 24a15 15 0 0 1 30 0Z" fill="url(#caPoolRoleTop)" />
+      <rect x="7" y="22.6" width="30" height="2.8" fill="#fff7ed" />
+      <ellipse cx="15.5" cy="15" rx="5" ry="3.2" fill="#ffffff" opacity="0.55" transform="rotate(-28 15.5 15)" />
+      <path d="M39.5 5.5l1.5 3.6 3.6 1.5-3.6 1.5-1.5 3.6-1.5-3.6-3.6-1.5 3.6-1.5Z" fill="url(#caPoolGold)" />
+      <circle cx="35" cy="35" r="8.6" fill="url(#caPoolGold)" stroke="#ffffff" strokeWidth="2.2" />
+      <path d="M35 39.2s-4.6-2.9-4.6-5.9c0-1.7 1.3-2.9 2.8-2.9 0.8 0 1.4 0.4 1.8 1 0.4-0.6 1-1 1.8-1 1.5 0 2.8 1.2 2.8 2.9 0 3-4.6 5.9-4.6 5.9Z" fill="#fff7ed" />
+    </svg>
+  );
+}
+
+/** 服装池图标：金色衣架 + 薰衣草小裙子 + 粉色蝴蝶结。 */
+function OutfitPoolIcon() {
+  return (
+    <svg viewBox="0 0 48 48" width="40" height="40" aria-hidden="true">
+      <defs>
+        <linearGradient id="caPoolDress" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#ddd6fe" />
+          <stop offset="55%" stopColor="#b79ced" />
+          <stop offset="100%" stopColor="#9b7ed9" />
+        </linearGradient>
+        <linearGradient id="caPoolGold2" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#fcd34d" />
+          <stop offset="100%" stopColor="#e9a13b" />
+        </linearGradient>
+      </defs>
+      <path d="M24 13.5V11a3.4 3.4 0 1 1 3.4-3.4" fill="none" stroke="#e9a13b" strokeWidth="2.4" strokeLinecap="round" />
+      <path d="M24 13.5 10.5 21.5a2 2 0 0 0 1 3.7h25a2 2 0 0 0 1-3.7Z" fill="none" stroke="#e9a13b" strokeWidth="2.4" strokeLinejoin="round" />
+      <path d="M19.5 17.5c1.4 1.6 7.6 1.6 9 0l1.2 6.2 4.8 13.6c.3 1-.4 2-1.5 2H15c-1.1 0-1.8-1-1.5-2l4.8-13.6Z" fill="url(#caPoolDress)" />
+      <path d="M14.2 36.6c3.2 1.8 6.4 2.7 9.8 2.7s6.6-.9 9.8-2.7l.7 2c.3 1-.4 2-1.5 2H15c-1.1 0-1.8-1-1.5-2Z" fill="url(#caPoolGold2)" opacity="0.9" />
+      <path d="M24 25.5 18.8 22.6c-.9-.5-2 .2-2 1.3v2.6c0 1.1 1.1 1.8 2 1.3Z" fill="#ff7ba9" />
+      <path d="M24 25.5l5.2-2.9c.9-.5 2 .2 2 1.3v2.6c0 1.1-1.1 1.8-2 1.3Z" fill="#ff7ba9" />
+      <circle cx="24" cy="25.5" r="1.9" fill="#ff5c8a" />
+      <path d="M8.5 8.5l1.1 2.7 2.7 1.1-2.7 1.1L8.5 16.1 7.4 13.4 4.7 12.3l2.7-1.1Z" fill="url(#caPoolGold2)" />
+    </svg>
+  );
+}
+
 function findCharacterByPoolId(poolId: string): Character | undefined {
   return loadCharacters().find(char => (char.tags ?? []).includes(`gacha:${poolId}`));
 }
@@ -279,7 +335,7 @@ export function GachaApp({ onClose }: { onClose: () => void }) {
         <img src={GACHA_ICON} alt="扭蛋机" className="ca-header-mascot" draggable={false} />
         <div className="ca-header-title">
           <strong>抽卡</strong>
-          <div className="ca-header-sub">角色池 · 服装池 · 每张卡都有恋爱剧情</div>
+          <div className="ca-header-sub">角色池 · 服装池 · 都有恋爱剧情</div>
         </div>
         <span className="ca-coin-pill">
           <Coins size={15} /> {coins}
@@ -310,7 +366,7 @@ export function GachaApp({ onClose }: { onClose: () => void }) {
 
           <div className="ca-pool-grid">
             <button type="button" onClick={() => setPool("role")} className={`ca-pool-card ca-pool-card--role${pool === "role" ? " ca-pool-card--selected" : ""}`}>
-              <span className="ca-pool-emoji">👤</span>
+              <span className="ca-pool-icon"><RolePoolIcon /></span>
               <div className="ca-pool-name">角色池</div>
               <div className="ca-pool-desc">12 名角色 + 你的 {ownCharacters.length} 名 · 保底 {pity.pityRole}/{GACHA_PITY_ROLE} 抽必出 5 星</div>
               <div className="ca-pity">
@@ -318,7 +374,7 @@ export function GachaApp({ onClose }: { onClose: () => void }) {
               </div>
             </button>
             <button type="button" onClick={() => setPool("outfit")} className={`ca-pool-card ca-pool-card--outfit${pool === "outfit" ? " ca-pool-card--selected" : ""}`}>
-              <span className="ca-pool-emoji">👗</span>
+              <span className="ca-pool-icon"><OutfitPoolIcon /></span>
               <div className="ca-pool-name">服装池</div>
               <div className="ca-pool-desc">18 件衣服 + 你的 {ownOutfitCards.length} 件 · 保底 {pity.pityOutfit}/{GACHA_PITY_OUTFIT} 抽必出 5 星</div>
               <div className="ca-pity">
