@@ -68,8 +68,14 @@ type DrawResult = {
   avatar?: string | null;
 };
 
-function stars(rarity: GachaRarity): string {
-  return "★".repeat(rarity) + "☆".repeat(5 - rarity);
+/** 星级显示：实心星数 = 星级，空星变淡，档位一眼能分清。 */
+function Stars({ rarity }: { rarity: GachaRarity }) {
+  return (
+    <>
+      <span>{"★".repeat(rarity)}</span>
+      {rarity < 5 ? <span className="ca-stars-empty">{"☆".repeat(5 - rarity)}</span> : null}
+    </>
+  );
 }
 
 function findCharacterByPoolId(poolId: string): Character | undefined {
@@ -327,23 +333,23 @@ export function GachaApp({ onClose }: { onClose: () => void }) {
               {pool === "role" ? (<>
                 {GACHA_CHARACTERS.map(card => (
                   <span key={card.id} className={`ca-pool-chip ca-pool-chip--r${card.rarity}`}>
-                    <span className="ca-stars">{stars(card.rarity)}</span> {card.name}
+                    <span className="ca-stars"><Stars rarity={card.rarity} /></span> {card.name}
                   </span>
                 ))}
                 {getOwnCharacterCards(ownCharacters).map(card => (
                   <span key={card.id} className={`ca-pool-chip ca-pool-chip--r${card.rarity}`}>
-                    <span className="ca-stars">{stars(card.rarity)}</span> {card.name}（你的）
+                    <span className="ca-stars"><Stars rarity={card.rarity} /></span> {card.name}（你的）
                   </span>
                 ))}
               </>) : (<>
                 {GACHA_OUTFITS.map(card => (
                   <span key={card.id} className={`ca-pool-chip ca-pool-chip--r${card.rarity}`}>
-                    <span className="ca-stars">{stars(card.rarity)}</span> {card.name}（{getPoolCharacter(card.characterId)?.name}）
+                    <span className="ca-stars"><Stars rarity={card.rarity} /></span> {card.name}（{getPoolCharacter(card.characterId)?.name}）
                   </span>
                 ))}
                 {ownOutfitCards.map(card => (
                   <span key={card.id} className={`ca-pool-chip ca-pool-chip--r${card.rarity}`}>
-                    <span className="ca-stars">{stars(card.rarity)}</span> {card.name}
+                    <span className="ca-stars"><Stars rarity={card.rarity} /></span> {card.name}
                   </span>
                 ))}
               </>)}
@@ -372,7 +378,7 @@ export function GachaApp({ onClose }: { onClose: () => void }) {
               <h3 className="ca-section-title">最近抽到的</h3>
               {history.map(entry => (
                 <div key={entry.id} className="ca-history-row">
-                  <span className="ca-history-main"><span className="ca-stars" style={{ color: RARITY_META[entry.rarity].color }}>{stars(entry.rarity)}</span> {entry.itemName}</span>
+                  <span className="ca-history-main"><span className="ca-stars" style={{ color: RARITY_META[entry.rarity].color }}><Stars rarity={entry.rarity} /></span> {entry.itemName}</span>
                   <span className="ca-history-side" style={{ color: entry.isNew ? "#16a34a" : "#9a8bb8" }}>{entry.note ?? (entry.isNew ? "新！" : `返还 ${entry.refundCoins} 金币`)}</span>
                 </div>
               ))}
@@ -397,7 +403,7 @@ export function GachaApp({ onClose }: { onClose: () => void }) {
                     <span className="ca-star-burst" style={{ right: "16%", top: 6, ["--bx" as string]: "16px", ["--by" as string]: "-30px", animationDelay: "0.1s" }}>⭐</span>
                     <span className="ca-star-burst" style={{ left: "46%", top: 2, ["--bx" as string]: "2px", ["--by" as string]: "-36px", animationDelay: "0.18s" }}>✦</span>
                   </>) : null}
-                  <div className={`ca-gacha-rarity ca-gacha-rarity--r${result.rarity}`}>{stars(result.rarity)} {meta.label}</div>
+                  <div className={`ca-gacha-rarity ca-gacha-rarity--r${result.rarity}`}><Stars rarity={result.rarity} /> {meta.label}</div>
                   {result.poolId === "role" && result.avatar ? (
                     <img src={result.avatar} alt={result.itemName} className="ca-gacha-avatar" />
                   ) : (
@@ -493,7 +499,7 @@ export function GachaApp({ onClose }: { onClose: () => void }) {
                     <div key={char.id} className={`ca-collection-card${card ? ` ca-gacha-card--r${card.rarity}` : ""}`}>
                       <span className="ca-avatar-fallback" style={{ width: 52, height: 52, fontSize: 21, margin: "0 auto", background: "linear-gradient(145deg,#c0a8ec,#9b7ed9)" }}>{char.name.slice(0, 1)}</span>
                       <div className="ca-collection-name">{char.name}</div>
-                      <div className="ca-stars" style={{ color: card ? RARITY_META[card.rarity].color : "#9a8bb8", fontSize: 12 }}>{card ? stars(card.rarity) : ""}</div>
+                      <div className="ca-stars" style={{ color: card ? RARITY_META[card.rarity].color : "#9a8bb8", fontSize: 12 }}>{card ? <Stars rarity={card.rarity} /> : ""}</div>
                       <div className="ca-collection-sub">{card?.persona}</div>
                       <button type="button" onClick={() => openStory(poolId, char.name)} className="ca-story-btn">
                         {read ? <Check size={13} color="#16a34a" /> : <BookOpen size={13} />} 剧情
@@ -511,7 +517,7 @@ export function GachaApp({ onClose }: { onClose: () => void }) {
                         <span className="ca-avatar-fallback" style={{ width: 52, height: 52, fontSize: 21, margin: "0 auto", background: "linear-gradient(145deg,#c0a8ec,#9b7ed9)" }}>{char.name.slice(0, 1)}</span>
                       )}
                       <div className="ca-collection-name">{char.name}</div>
-                      <div className="ca-stars" style={{ color: "#9333ea", fontSize: 12 }}>★★★★☆ 你的角色</div>
+                      <div className="ca-stars" style={{ color: "#9333ea", fontSize: 12 }}><Stars rarity={4} /> 你的角色</div>
                       <div className="ca-collection-sub">{char.persona}</div>
                       <button type="button" onClick={() => openStory(`own:${char.id}`, char.name)} className="ca-story-btn">
                         {read ? <Check size={13} color="#16a34a" /> : <BookOpen size={13} />} 剧情
@@ -534,7 +540,7 @@ export function GachaApp({ onClose }: { onClose: () => void }) {
                     <div key={instanceId} className={`ca-collection-card ca-gacha-card--r${resolved.rarity}`}>
                       <span className="ca-gacha-emoji" style={{ background: RARITY_META[resolved.rarity].bg }}>👗</span>
                       <div className="ca-collection-name">{resolved.name} · {resolved.color}</div>
-                      <div className="ca-collection-sub">{characterName} 专属 · <span className="ca-stars" style={{ color: RARITY_META[resolved.rarity].color }}>{stars(resolved.rarity)}</span></div>
+                      <div className="ca-collection-sub">{characterName} 专属 · <span className="ca-stars" style={{ color: RARITY_META[resolved.rarity].color }}><Stars rarity={resolved.rarity} /></span></div>
                       <button type="button" onClick={() => openStory(resolved.outfitId, `${characterName}·${resolved.name}`)} className="ca-story-btn">
                         {read ? <Check size={13} color="#16a34a" /> : <BookOpen size={13} />} 剧情
                       </button>
