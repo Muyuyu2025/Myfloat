@@ -7,8 +7,6 @@ import { PresetConfig, Prompt, PromptOrderEntry, WorldBookConfig, RegexConfig, W
 import type { UserIdentity } from "@/components/settings/user-identity";
 import { MacroEngine, postProcessTrim } from "./macro-engine";
 import type { RecentBlock, UnifiedRecentItem } from "./short-term-assembler";
-import { readDwellingLayoutCache } from "./dwelling-storage";
-import { formatDwellingContext } from "./dwelling-engine";
 import { matchesActiveTags } from "./content-tag-utils";
 import { formatXiaohongshuShareForPrompt } from "./chat-share";
 import { stripStateAndInnerForPrompt } from "./prompt-sanitizer";
@@ -70,17 +68,10 @@ export interface AssemblerInput {
     unifiedRecentItems?: UnifiedRecentItem[]; // chronological short-term timeline mixing events and surviving history
     customStickerNames?: string;           // comma-separated custom sticker names for {{customStickers}} macro
     customStickerExample?: string;         // e.g. [表情包:小猫疑惑] for {{stickerExample}} macro
-    musicLocal?: string;                   // local music titles for {{musicLocal}} macro
-    musicCloud?: string;                   // netease playlist summary for {{musicCloud}} macro
-    musicOnlineHint?: string;              // online search hint for {{musicOnlineHint}} macro
     timeContext?: CharacterTimeContext;     // precomputed system/character local time context
     promptTimestampOptions?: PromptTimestampOptions; // chat-history timestamp display options
     timeAware?: boolean;                   // when true, inject timestamps into chat history
     enableVision?: boolean;                // when true, image/sticker messages can send actual image data to LLM
-    vnScenes?: string;                     // comma-separated VN scene names for {{vnScenes}} macro
-    vnSprites?: string;                    // comma-separated VN sprite keys for {{vnSprites}} macro
-    vnBeats?: string;                      // formatted beats outline for {{vnBeats}} macro
-    vnCurrentBeat?: string;                // current beat title+description for {{vnCurrentBeat}} macro
     affinity?: string;                     // character's affinity toward user (0-100) for {{affinity}} macro
     tools?: string;                          // formatted tool definitions for {{tools}} macro
     cocreateWriteActions?: string;           // full co-create action set for {{cocreateWriteActions}} macro (write mode)
@@ -95,27 +86,17 @@ export interface AssemblerInput {
     offlineBilingualInstruction?: string;    // offline-mode bilingual output rule for {{offlineBilingualInstruction}}
     offlineSummaryTag?: string;              // XML tag used for offline-mode summary output
     checkPhoneBilingualInstruction?: string; // checkphone bilingual output rule for {{checkPhoneBilingualInstruction}}
-    xiaohongshuBilingualInstruction?: string; // independent Xiaohongshu bilingual output rule for {{xiaohongshuBilingualInstruction}}
     phoneAppId?: string;
     phoneAppLabel?: string;
     phoneSnapshotSummary?: string;
     phoneLastRefreshAt?: string;
     characterRelations?: string;          // formatted world-group relationship marker
-    dwellingContext?: string;               // formatted dwelling layout snapshot for cross-app reference
-    dwellingRoom?: string;
-    dwellingFurniture?: string;
-    dwellingItem?: string;
-    dwellingItemPreview?: string;
     bookTitle?: string;
     chapterTitle?: string;
     chapterContent?: string;
     annotationHistory?: string;
     noteWallContext?: string;
     diaryEntryContext?: string;
-    xiaohongshuFeedContext?: string;
-    xiaohongshuUserPostContext?: string;
-    xiaohongshuCommentContext?: string;
-    xiaohongshuMentionContext?: string;
     interviewTheme?: string;
     interviewHostName?: string;
     interviewGuests?: string;
@@ -414,7 +395,6 @@ function getMarkerContent(
     regexGroups?: RegexConfig[],
     regexCtx?: RegexContext,
     characterRelations?: string,
-    dwellingContext?: string,
 ): string | null {
     switch (identifier) {
         case "charDescription":
@@ -442,12 +422,6 @@ function getMarkerContent(
         case "characterRelations": {
             const relations = characterRelations?.trim() || formatCharacterRelationsForPrompt(character.id).trim();
             return relations || null;
-        }
-        case "dwellingContext": {
-            if (dwellingContext?.trim()) return dwellingContext;
-            // Auto-load from in-memory cache if not explicitly provided
-            const cached = readDwellingLayoutCache(character.id);
-            return cached ? formatDwellingContext(cached.layout, cached.updatedAt) : null;
         }
         case "chatHistory":     // backward compat
         case "shortTermMemory":
@@ -672,14 +646,7 @@ export function assemblePromptPayload(input: AssemblerInput): LLMMessage[] {
         engine.periodCareContext = periodCareContext;
         engine.customStickerNames = input.customStickerNames ?? "";
         engine.customStickerExample = input.customStickerExample ?? "";
-        engine.musicLocal = input.musicLocal ?? "";
-        engine.musicCloud = input.musicCloud ?? "";
-        engine.musicOnlineHint = input.musicOnlineHint ?? "";
         engine.currentSchedule = input.currentSchedule ?? "";
-        engine.vnScenes = input.vnScenes ?? "";
-        engine.vnSprites = input.vnSprites ?? "";
-        engine.vnBeats = input.vnBeats ?? "";
-        engine.vnCurrentBeat = input.vnCurrentBeat ?? "";
         engine.affinity = input.affinity ?? "";
         engine.tools = input.tools ?? "";
         engine.cocreateWriteActions = input.cocreateWriteActions ?? "";
@@ -694,25 +661,16 @@ export function assemblePromptPayload(input: AssemblerInput): LLMMessage[] {
         engine.offlineBilingualInstruction = input.offlineBilingualInstruction ?? "";
         engine.offlineSummaryTag = input.offlineSummaryTag ?? "summary";
         engine.checkPhoneBilingualInstruction = input.checkPhoneBilingualInstruction ?? "";
-        engine.xiaohongshuBilingualInstruction = input.xiaohongshuBilingualInstruction ?? "";
         engine.phoneAppId = input.phoneAppId ?? "";
         engine.phoneAppLabel = input.phoneAppLabel ?? "";
         engine.phoneSnapshotSummary = input.phoneSnapshotSummary ?? "";
         engine.phoneLastRefreshAt = input.phoneLastRefreshAt ?? "";
-        engine.dwellingRoom = input.dwellingRoom ?? "";
-        engine.dwellingFurniture = input.dwellingFurniture ?? "";
-        engine.dwellingItem = input.dwellingItem ?? "";
-        engine.dwellingItemPreview = input.dwellingItemPreview ?? "";
         engine.bookTitle = input.bookTitle ?? "";
         engine.chapterTitle = input.chapterTitle ?? "";
         engine.chapterContent = input.chapterContent ?? "";
         engine.annotationHistory = input.annotationHistory ?? "";
         engine.noteWallContext = input.noteWallContext ?? "";
         engine.diaryEntryContext = input.diaryEntryContext ?? "";
-        engine.xiaohongshuFeedContext = input.xiaohongshuFeedContext ?? "";
-        engine.xiaohongshuUserPostContext = input.xiaohongshuUserPostContext ?? "";
-        engine.xiaohongshuCommentContext = input.xiaohongshuCommentContext ?? "";
-        engine.xiaohongshuMentionContext = input.xiaohongshuMentionContext ?? "";
         engine.interviewTheme = input.interviewTheme ?? "";
         engine.interviewHostName = input.interviewHostName ?? "";
         engine.interviewGuests = input.interviewGuests ?? "";
@@ -774,7 +732,6 @@ export function assemblePromptPayload(input: AssemblerInput): LLMMessage[] {
                     longTermMemories,
                     regexes, { macroEngine: engine, activeTags },
                     input.characterRelations,
-                    input.dwellingContext,
                 );
                 if (markerContent) {
                     // Expand macros in marker content ({{char}}/{{user}} in char descriptions etc.)
@@ -1610,9 +1567,6 @@ export interface GroupAssemblerInput {
     unifiedRecentItems?: UnifiedRecentItem[];
     customStickerNames?: string;
     customStickerExample?: string;
-    musicLocal?: string;
-    musicCloud?: string;
-    musicOnlineHint?: string;
     currentSchedule?: string;
     enableVision?: boolean;
     timeContext?: CharacterTimeContext;
@@ -1633,7 +1587,6 @@ export interface GroupAssemblerInput {
     offlineBilingualInstruction?: string;
     offlineSummaryTag?: string;
     checkPhoneBilingualInstruction?: string;
-    xiaohongshuBilingualInstruction?: string;
     nativeToolHistory?: boolean;
 }
 
@@ -1871,9 +1824,6 @@ export function assembleGroupPromptPayload(input: GroupAssemblerInput): LLMMessa
         engine.lastMessage = history.length > 0 ? history[history.length - 1].content : "";
         engine.customStickerNames = input.customStickerNames ?? "";
         engine.customStickerExample = input.customStickerExample ?? "";
-        engine.musicLocal = input.musicLocal ?? "";
-        engine.musicCloud = input.musicCloud ?? "";
-        engine.musicOnlineHint = input.musicOnlineHint ?? "";
         engine.currentSchedule = m.currentSchedule ?? "";
         engine.tools = input.tools ?? "";
         engine.cocreateWriteActions = input.cocreateWriteActions ?? "";
@@ -1888,7 +1838,6 @@ export function assembleGroupPromptPayload(input: GroupAssemblerInput): LLMMessa
         engine.offlineBilingualInstruction = input.offlineBilingualInstruction ?? "";
         engine.offlineSummaryTag = input.offlineSummaryTag ?? "summary";
         engine.checkPhoneBilingualInstruction = input.checkPhoneBilingualInstruction ?? "";
-        engine.xiaohongshuBilingualInstruction = input.xiaohongshuBilingualInstruction ?? "";
 
         // Activate world book entries for this member(共享书已提升到组级注入,这里只处理独享书)
         const activatedEntries: WorldBookEntry[] = [];
@@ -1999,9 +1948,6 @@ export function assembleGroupPromptPayload(input: GroupAssemblerInput): LLMMessa
         groupEngine.lastMessage = history.length > 0 ? history[history.length - 1].content : "";
         groupEngine.customStickerNames = input.customStickerNames ?? "";
         groupEngine.customStickerExample = input.customStickerExample ?? "";
-        groupEngine.musicLocal = input.musicLocal ?? "";
-        groupEngine.musicCloud = input.musicCloud ?? "";
-        groupEngine.musicOnlineHint = input.musicOnlineHint ?? "";
         groupEngine.currentSchedule = input.currentSchedule ?? "";
         groupEngine.stateStr = members
             .map(m => `${m.character.name}: ${formatStateValuesForPrompt(m.currentStateValues)}`)

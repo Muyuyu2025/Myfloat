@@ -7,7 +7,6 @@ import { estimateValueBytes } from "./data-management/serializers";
 import { openIndexedDbAtLeast } from "./idb-open";
 import { hydrateKvDb, isKvHydrated, kvEntries, kvGet, kvSet, registerKvMigration } from "./kv-db";
 import { deleteMediaRef, isMediaStoreRef, loadMediaBlob, storeMediaBlob } from "./media-cache-storage";
-import { getAudioBlob, deleteTrack, loadAllTracks } from "./music-storage";
 import { momentsDb } from "./moments-db";
 import { hydrateMomentsStorage, updateMomentPost } from "./moments-storage";
 import {
@@ -19,8 +18,6 @@ import {
   writeThemeAssetRecords,
   type ThemeAssetRecord,
 } from "./theme-storage";
-import { loadXiaohongshuState, saveXiaohongshuState } from "./xiaohongshu-storage";
-import type { XiaohongshuNote, XiaohongshuState } from "./xiaohongshu-types";
 
 export type MediaMaintenanceConfig = {
   enabled: boolean;
@@ -38,9 +35,6 @@ export type MediaMaintenanceResult = OrphanThemeCleanupResult & {
   chatImagesCleaned: number;
   momentImagesCompressed: number;
   momentImagesCleaned: number;
-  xiaohongshuImagesCompressed: number;
-  xiaohongshuImagesCleaned: number;
-  musicTracksCleaned: number;
 };
 
 export type MediaMaintenanceState = {
@@ -206,10 +200,6 @@ export function isChatImageMessage(message: ChatMessage): boolean {
     || (message.mediaType === "media_file" && message.mediaData?.fileType === "image");
 }
 
-export function isChatXiaohongshuShareImage(message: ChatMessage): boolean {
-  return message.mediaType === "xiaohongshu_note_share" && Boolean(message.mediaData?.xiaohongshuImageAssetId);
-}
-
 async function persistChatMediaPatch(
   message: ChatMessage,
   patch: Partial<Pick<ChatMessage, "content" | "mediaType" | "mediaUrl" | "mediaData">>,
@@ -290,19 +280,6 @@ async function compactChatImage(message: ChatMessage, nowIso: string): Promise<{
   return { changed: compressed !== null || mediaUrl !== nextRef, freedBytes: Math.max(0, beforeBytes - nextBlob.size) };
 }
 
-async function compactChatXiaohongshuShareImage(message: ChatMessage, nowIso: string): Promise<{ changed: boolean; freedBytes: number }> {
-  const assetId = message.mediaData?.xiaohongshuImageAssetId;
-  if (!assetId) return { changed: false, freedBytes: 0 };
-  const compressed = await compressThemeAssetById(assetId).catch(() => ({ changed: false, freedBytes: 0 }));
-  await persistChatMediaPatch(message, {
-    mediaData: {
-      ...message.mediaData,
-      mediaCompressedAt: nowIso,
-    },
-  });
-  return compressed;
-}
-
 export async function cleanChatImage(message: ChatMessage, nowIso: string): Promise<number> {
   const seen = new Set<string>();
   let freedBytes = 0;
@@ -326,35 +303,18 @@ export async function cleanChatImage(message: ChatMessage, nowIso: string): Prom
   return freedBytes + estimateValueBytes(message.mediaUrl);
 }
 
-export async function cleanChatXiaohongshuShareImage(message: ChatMessage, nowIso: string): Promise<number> {
-  const assetId = message.mediaData?.xiaohongshuImageAssetId;
-  const nextMediaData: ChatMessage["mediaData"] = {
-    ...message.mediaData,
-    mediaCleanedAt: nowIso,
-  };
-  delete nextMediaData.xiaohongshuImageAssetId;
-  await persistChatMediaPatch(message, { mediaData: nextMediaData });
-  return estimateValueBytes(assetId);
-}
-
 async function runChatImageMaintenance(result: MediaMaintenanceResult, nowMs: number, nowIso: string): Promise<void> {
   const messages = await chatDb.messages.toArray().catch(() => []);
   for (const message of messages) {
-    const isRegularImage = isChatImageMessage(message);
-    const isXiaohongshuShareImage = isChatXiaohongshuShareImage(message);
-    if (!isRegularImage && !isXiaohongshuShareImage) continue;
-    if (isRegularImage && !message.mediaUrl && !message.mediaData?.imageGenerationMediaRef) continue;
+    if (!isChatImageMessage(message)) continue;
+    if (!message.mediaUrl && !message.mediaData?.imageGenerationMediaRef) continue;
     if (isOlderThan(message.createdAt, CLEAN_AFTER_MS, nowMs)) {
-      result.freedBytes += isXiaohongshuShareImage
-        ? await cleanChatXiaohongshuShareImage(message, nowIso).catch(() => 0)
-        : await cleanChatImage(message, nowIso).catch(() => 0);
+      result.freedBytes += await cleanChatImage(message, nowIso).catch(() => 0);
       result.chatImagesCleaned += 1;
       continue;
     }
     if (!message.mediaData?.mediaCompressedAt && isOlderThan(message.createdAt, COMPRESS_AFTER_MS, nowMs)) {
-      const compacted = isXiaohongshuShareImage
-        ? await compactChatXiaohongshuShareImage(message, nowIso).catch(() => ({ changed: false, freedBytes: 0 }))
-        : await compactChatImage(message, nowIso).catch(() => ({ changed: false, freedBytes: 0 }));
+      const compacted = await compactChatImage(message, nowIso).catch(() => ({ changed: false, freedBytes: 0 }));
       result.freedBytes += compacted.freedBytes;
       if (compacted.changed) result.chatImagesCompressed += 1;
     }
@@ -431,72 +391,6 @@ async function runMomentImageMaintenance(result: MediaMaintenanceResult, nowMs: 
   }
   if (result.momentImagesCleaned > 0 || result.momentImagesCompressed > 0) {
     window.dispatchEvent(new CustomEvent("moments-updated"));
-  }
-}
-
-function updateXiaohongshuStateNotes(
-  state: XiaohongshuState,
-  updater: (note: XiaohongshuNote) => XiaohongshuNote,
-): XiaohongshuState {
-  return {
-    ...state,
-    notes: state.notes.map(updater),
-  };
-}
-
-async function runXiaohongshuImageMaintenance(result: MediaMaintenanceResult, nowMs: number, nowIso: string): Promise<void> {
-  let state = loadXiaohongshuState();
-  let changed = false;
-
-  for (const note of state.notes) {
-    // 多图帖子把全部图片一起清理/压缩；旧单图帖子只有 imageAssetId
-    const assetIds = note.imageAssetIds?.length
-      ? note.imageAssetIds
-      : (note.imageAssetId ? [note.imageAssetId] : []);
-    if (assetIds.length === 0) continue;
-    if (isOlderThan(note.createdAt, CLEAN_AFTER_MS, nowMs)) {
-      state = updateXiaohongshuStateNotes(state, item =>
-        item.id === note.id
-          ? { ...item, imageAssetId: undefined, imageAssetIds: undefined, imageCleanedAt: nowIso, updatedAt: nowIso }
-          : item
-      );
-      result.xiaohongshuImagesCleaned += 1;
-      changed = true;
-      continue;
-    }
-    if (note.imageCompressedAt || !isOlderThan(note.createdAt, COMPRESS_AFTER_MS, nowMs)) continue;
-    let anyCompressed = false;
-    for (const assetId of assetIds) {
-      const compressed = await compressThemeAssetById(assetId).catch(() => ({ changed: false, freedBytes: 0 }));
-      result.freedBytes += compressed.freedBytes;
-      if (compressed.changed) anyCompressed = true;
-    }
-    state = updateXiaohongshuStateNotes(state, item =>
-      item.id === note.id ? { ...item, imageCompressedAt: nowIso, updatedAt: nowIso } : item
-    );
-    if (anyCompressed) result.xiaohongshuImagesCompressed += 1;
-    changed = true;
-  }
-
-  if (changed) {
-    saveXiaohongshuState(state);
-    window.dispatchEvent(new CustomEvent("xiaohongshu-updated"));
-  }
-}
-
-async function runMusicMaintenance(result: MediaMaintenanceResult, nowMs: number): Promise<void> {
-  const tracks = await loadAllTracks();
-  for (const track of tracks) {
-    if (track.id.startsWith("netease_")) continue;
-    const basis = track.lastPlayedAt || track.addedAt;
-    if (!isOlderThan(basis, CLEAN_AFTER_MS, nowMs)) continue;
-    const blob = await getAudioBlob(track.id).catch(() => null);
-    await deleteTrack(track.id).catch(() => undefined);
-    result.musicTracksCleaned += 1;
-    result.freedBytes += blob?.size ?? 0;
-  }
-  if (result.musicTracksCleaned > 0) {
-    window.dispatchEvent(new CustomEvent("music-library-updated"));
   }
 }
 
@@ -749,9 +643,6 @@ function createEmptyResult(startedAt: string): MediaMaintenanceResult {
     chatImagesCleaned: 0,
     momentImagesCompressed: 0,
     momentImagesCleaned: 0,
-    xiaohongshuImagesCompressed: 0,
-    xiaohongshuImagesCleaned: 0,
-    musicTracksCleaned: 0,
     deletedAssets: 0,
     freedBytes: 0,
   };
@@ -774,16 +665,11 @@ export function formatMediaMaintenanceResult(result: MediaMaintenanceResult): st
     + result.chatImagesCleaned
     + result.momentImagesCompressed
     + result.momentImagesCleaned
-    + result.xiaohongshuImagesCompressed
-    + result.xiaohongshuImagesCleaned
-    + result.musicTracksCleaned
     + result.deletedAssets;
   if (dynamicChanged === 0) return "没有发现需要清理的过期媒体或孤儿主题素材。";
   return [
     `聊天图片：压缩 ${result.chatImagesCompressed}，清理 ${result.chatImagesCleaned}`,
     `朋友圈图片：压缩 ${result.momentImagesCompressed}，清理 ${result.momentImagesCleaned}`,
-    `小红书图片：压缩 ${result.xiaohongshuImagesCompressed}，清理 ${result.xiaohongshuImagesCleaned}`,
-    `本地音乐：清理 ${result.musicTracksCleaned}`,
     `孤儿主题素材：删除 ${result.deletedAssets}`,
     `预计释放 ${formatStorageBytes(result.freedBytes)}`,
   ].join("；");
@@ -800,8 +686,6 @@ export async function runMediaMaintenance(options: { force?: boolean; auto?: boo
     try {
       await runChatImageMaintenance(result, nowMs, startedAt);
       await runMomentImageMaintenance(result, nowMs, startedAt);
-      await runXiaohongshuImageMaintenance(result, nowMs, startedAt);
-      await runMusicMaintenance(result, nowMs);
       const orphan = await cleanupOrphanThemeAssets();
       result.deletedAssets = orphan.deletedAssets;
       result.freedBytes += orphan.freedBytes;

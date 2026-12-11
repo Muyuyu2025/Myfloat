@@ -13,7 +13,6 @@ import { notifyMascotPageContext } from "@/lib/mascot-events";
 import { loadCharacters } from "@/lib/character-storage";
 import { SessionCustomCSS } from "@/components/ui/session-custom-css";
 import { kvGet } from "@/lib/kv-db";
-import { formatXiaohongshuShareForPrompt, type ChatSharePayload } from "@/lib/chat-share";
 import { CHAT_OPEN_SESSION_EVENT, CHAT_OPEN_ADD_CONTACT_EVENT } from "@/lib/chat-notification-events";
 import { CHAT_SESSIONS_MERGED_EVENT, type ChatSessionsMergedDetail } from "@/lib/chat-session-merge";
 import { getMascotSettingsSnapshot } from "@/lib/mascot-settings";
@@ -24,11 +23,9 @@ export type PhoneChatAppProps = {
     onClose: () => void;
     initialSessionId?: string | null;
     onSessionChange?: (session: ChatSession | null) => void;
-    sharePayload?: ChatSharePayload | null;
-    onShareDone?: () => void;
 };
 
-export const PhoneChatApp = memo(function PhoneChatApp({ onClose, initialSessionId, onSessionChange, sharePayload, onShareDone }: PhoneChatAppProps) {
+export const PhoneChatApp = memo(function PhoneChatApp({ onClose, initialSessionId, onSessionChange }: PhoneChatAppProps) {
     const [activeTab, setActiveTab] = useState<TabKey>("messages");
     const [activeSession, setActiveSession] = useState<ChatSession | null>(null);
     const [activeMascot, setActiveMascot] = useState(false);
@@ -67,15 +64,6 @@ export const PhoneChatApp = memo(function PhoneChatApp({ onClose, initialSession
         const s = loadChatSessions().find(s => s.id === initialSessionId);
         if (s) setActiveSession(s);
     }, [initialSessionId, dbReady]);
-
-    // When sharePayload is set, switch to contacts tab (and close any open chat room)
-    useEffect(() => {
-        if (sharePayload) {
-            setActiveSession(null);
-            setActiveMascot(false);
-            setActiveTab("contacts");
-        }
-    }, [sharePayload]);
 
     useEffect(() => {
         const handler = (e: Event) => {
@@ -182,47 +170,6 @@ export const PhoneChatApp = memo(function PhoneChatApp({ onClose, initialSession
     }, [activeMascot]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const handleSelectContact = (sess: ChatSession | null) => {
-        if (sharePayload && sess) {
-            if (sharePayload.type === "music") {
-                pushChatMessage({
-                    sessionId: sess.id,
-                    role: "user",
-                    content: "",
-                    mediaType: "music_share",
-                    mediaData: {
-                        musicTitle: sharePayload.title,
-                        musicArtist: sharePayload.artist,
-                        label: `${sharePayload.title} - ${sharePayload.artist}`,
-                    },
-                });
-            } else {
-                const content = formatXiaohongshuShareForPrompt({
-                    author: sharePayload.authorName,
-                    title: sharePayload.title,
-                    body: sharePayload.body,
-                    description: sharePayload.description,
-                });
-                pushChatMessage({
-                    sessionId: sess.id,
-                    role: "user",
-                    content,
-                    mediaType: "xiaohongshu_note_share",
-                    mediaData: {
-                        xiaohongshuAuthor: sharePayload.authorName,
-                        xiaohongshuTitle: sharePayload.title,
-                        xiaohongshuBody: sharePayload.body,
-                        xiaohongshuDescription: sharePayload.description,
-                        xiaohongshuNoteType: sharePayload.noteType,
-                        xiaohongshuTags: sharePayload.tags,
-                        xiaohongshuImageAssetId: sharePayload.imageAssetId,
-                        xiaohongshuCoverIcon: sharePayload.coverIcon,
-                        xiaohongshuTone: sharePayload.tone,
-                    },
-                });
-            }
-            window.dispatchEvent(new CustomEvent("chat-messages-updated", { detail: { sessionId: sess.id } }));
-            onShareDone?.();
-        }
         setActiveMascot(false);
         setActiveSession(sess);
         setActiveTab("messages");

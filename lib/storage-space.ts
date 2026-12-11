@@ -3,13 +3,10 @@
 import { chatDb } from "./chat-db";
 import { updateChatMessage, type ChatMessage } from "./chat-storage";
 import { estimateValueBytes } from "./data-management/serializers";
-import { collectRoomImageRefs, listDwellingLayouts, saveDwellingLayout } from "./dwelling-storage";
 import {
   cleanChatImage,
-  cleanChatXiaohongshuShareImage,
   cleanupOrphanThemeAssets,
   isChatImageMessage,
-  isChatXiaohongshuShareImage,
   listThemeAssetSummaries,
   scanAllStorageStrings,
   scannableSlice,
@@ -23,9 +20,7 @@ import {
 } from "./media-cache-storage";
 import { momentsDb } from "./moments-db";
 import { hydrateMomentsStorage, updateMomentPost } from "./moments-storage";
-import { deleteTrack, getAudioBlob, loadAllTracks } from "./music-storage";
 import { deleteRawFile, hydrateReadingStorage, listRawFileSummaries, loadBooks } from "./reading-storage";
-import { loadXiaohongshuState, saveXiaohongshuState } from "./xiaohongshu-storage";
 
 /**
  * 「存储空间」引擎：把本机占用按用户能看懂的内容类别统计出来，并支持
@@ -44,9 +39,6 @@ export type StorageCategoryId =
   | "chat_voice"
   | "chat_media_files"
   | "moments_images"
-  | "xiaohongshu_images"
-  | "local_music"
-  | "dwelling_images"
   | "theme_assets"
   | "reading_raw_files"
   | "orphan_media";
@@ -91,21 +83,6 @@ const CATEGORY_META: Record<StorageCategoryId, { label: string; description: str
     description: "朋友圈帖子里的真实图片。清理后帖子和文字保留。",
     supportsKeepDays: true,
   },
-  xiaohongshu_images: {
-    label: "小红书图片",
-    description: "小红书笔记里的真实图片。清理后笔记文字保留。",
-    supportsKeepDays: true,
-  },
-  local_music: {
-    label: "本地音乐",
-    description: "导入的本地音乐文件（不含在线音乐）。清理后需重新导入。",
-    supportsKeepDays: true,
-  },
-  dwelling_images: {
-    label: "栖所房间图",
-    description: "栖所生成的房间效果图。清理后可以在栖所里重新生成。",
-    supportsKeepDays: false,
-  },
   theme_assets: {
     label: "主题素材",
     description: "壁纸、字体、图标等素材总占用。清理只删除确定无引用的旧素材，正在使用的不受影响。",
@@ -132,7 +109,6 @@ function makeStat(id: StorageCategoryId, bytes: number, count: number): StorageC
 type ChatMediaClass = "image" | "voice" | "file";
 
 function chatMediaClass(message: ChatMessage): ChatMediaClass | null {
-  if (isChatXiaohongshuShareImage(message)) return "image";
   if (isChatImageMessage(message)) {
     return message.mediaUrl || message.mediaData?.imageGenerationMediaRef ? "image" : null;
   }
@@ -165,8 +141,6 @@ function chatMessageMediaBytes(
   let bytes = 0;
   bytes += mediaRefBytes(message.mediaUrl, seen, mediaBytesById);
   bytes += mediaRefBytes(message.mediaData?.imageGenerationMediaRef, seen, mediaBytesById);
-  const assetId = message.mediaData?.xiaohongshuImageAssetId;
-  if (assetId) bytes += themeBytesById.get(assetId) ?? 0;
   return bytes;
 }
 
@@ -243,46 +217,6 @@ export async function scanStorageSpace(onProgress?: (detail: string) => void): P
   }).catch(() => undefined);
   stats.push(makeStat("moments_images", momentsBytes, momentsCount));
 
-  onProgress?.("统计小红书图片…");
-  const xhsState = loadXiaohongshuState();
-  let xhsBytes = 0;
-  let xhsCount = 0;
-  for (const note of xhsState.notes) {
-    if (!note.imageAssetId) continue;
-    const bytes = themeBytesById.get(note.imageAssetId) ?? 0;
-    if (bytes <= 0) continue;
-    xhsBytes += bytes;
-    xhsCount += 1;
-  }
-  stats.push(makeStat("xiaohongshu_images", xhsBytes, xhsCount));
-
-  onProgress?.("统计本地音乐…");
-  const tracks = await loadAllTracks().catch(() => []);
-  let musicBytes = 0;
-  let musicCount = 0;
-  for (const track of tracks) {
-    if (track.id.startsWith("netease_")) continue;
-    const blob = await getAudioBlob(track.id).catch(() => null);
-    if (!blob) continue;
-    musicBytes += blob.size;
-    musicCount += 1;
-  }
-  stats.push(makeStat("local_music", musicBytes, musicCount));
-
-  onProgress?.("统计栖所房间图…");
-  const layouts = await listDwellingLayouts();
-  let dwellingBytes = 0;
-  let dwellingCount = 0;
-  for (const { layout } of layouts) {
-    for (const ref of collectRoomImageRefs(layout)) {
-      const stored = await loadMediaBlob(ref).catch(() => null);
-      if (!stored) continue;
-      dwellingBytes += stored.blob.size;
-      dwellingCount += 1;
-    }
-  }
-  stats.push(makeStat("dwelling_images", dwellingBytes, dwellingCount));
-
   onProgress?.("统计阅读原始文件…");
   const deletableRawFiles = await listDeletableRawFiles();
   stats.push(makeStat(
@@ -345,26 +279,15 @@ async function clearChatCategory(kind: ChatMediaClass, keepDays?: number): Promi
   const messages = await chatDb.messages.toArray().catch(() => [] as ChatMessage[]);
   let cleared = 0;
   let freedBytes = 0;
-  let strippedThemeAssetRefs = false;
   for (const message of messages) {
     if (chatMediaClass(message) !== kind) continue;
     if (!isBeforeCutoff(message.createdAt, cutoff)) continue;
     if (kind === "image") {
-      if (isChatXiaohongshuShareImage(message)) {
-        freedBytes += await cleanChatXiaohongshuShareImage(message, nowIso).catch(() => 0);
-        strippedThemeAssetRefs = true;
-      } else {
-        freedBytes += await cleanChatImage(message, nowIso).catch(() => 0);
-      }
+      freedBytes += await cleanChatImage(message, nowIso).catch(() => 0);
     } else {
       freedBytes += await cleanChatGenericMedia(message, nowIso).catch(() => 0);
     }
     cleared += 1;
-  }
-  // 小红书分享图存在主题素材库里，剥掉引用后立刻回收孤儿素材，让释放真实发生。
-  if (strippedThemeAssetRefs) {
-    const orphan = await cleanupOrphanThemeAssets().catch(() => ({ deletedAssets: 0, freedBytes: 0 }));
-    freedBytes += orphan.freedBytes;
   }
   return { cleared, freedBytes };
 }
@@ -392,73 +315,6 @@ async function clearMomentsImages(keepDays?: number): Promise<StorageClearResult
   }
   if (cleared > 0 && typeof window !== "undefined") {
     window.dispatchEvent(new CustomEvent("moments-updated"));
-  }
-  return { cleared, freedBytes };
-}
-
-async function clearXiaohongshuImages(keepDays?: number): Promise<StorageClearResult> {
-  const cutoff = cutoffMs(keepDays);
-  const nowIso = new Date().toISOString();
-  let state = loadXiaohongshuState();
-  let cleared = 0;
-  for (const note of state.notes) {
-    if (!note.imageAssetId) continue;
-    if (!isBeforeCutoff(note.createdAt, cutoff)) continue;
-    state = {
-      ...state,
-      notes: state.notes.map((item) => (item.id === note.id
-        ? { ...item, imageAssetId: undefined, imageCleanedAt: nowIso, updatedAt: nowIso }
-        : item)),
-    };
-    cleared += 1;
-  }
-  let freedBytes = 0;
-  if (cleared > 0) {
-    saveXiaohongshuState(state);
-    if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("xiaohongshu-updated"));
-    const orphan = await cleanupOrphanThemeAssets().catch(() => ({ deletedAssets: 0, freedBytes: 0 }));
-    freedBytes = orphan.freedBytes;
-  }
-  return { cleared, freedBytes };
-}
-
-async function clearLocalMusic(keepDays?: number): Promise<StorageClearResult> {
-  const cutoff = cutoffMs(keepDays);
-  const tracks = await loadAllTracks().catch(() => []);
-  let cleared = 0;
-  let freedBytes = 0;
-  for (const track of tracks) {
-    if (track.id.startsWith("netease_")) continue;
-    if (!isBeforeCutoff(track.lastPlayedAt || track.addedAt, cutoff)) continue;
-    const blob = await getAudioBlob(track.id).catch(() => null);
-    await deleteTrack(track.id).catch(() => undefined);
-    cleared += 1;
-    freedBytes += blob?.size ?? 0;
-  }
-  if (cleared > 0 && typeof window !== "undefined") {
-    window.dispatchEvent(new CustomEvent("music-library-updated"));
-  }
-  return { cleared, freedBytes };
-}
-
-async function clearDwellingImages(): Promise<StorageClearResult> {
-  const layouts = await listDwellingLayouts();
-  let cleared = 0;
-  let freedBytes = 0;
-  for (const { characterId, layout } of layouts) {
-    const refs = collectRoomImageRefs(layout);
-    if (refs.length === 0) continue;
-    for (const ref of refs) {
-      const stored = await loadMediaBlob(ref).catch(() => null);
-      freedBytes += stored?.blob.size ?? 0;
-      await deleteMediaRef(ref).catch(() => undefined);
-      cleared += 1;
-    }
-    const nextLayout = {
-      ...layout,
-      rooms: layout.rooms.map((room) => (room.imageAssetId ? { ...room, imageAssetId: undefined } : room)),
-    };
-    await saveDwellingLayout(characterId, nextLayout);
   }
   return { cleared, freedBytes };
 }
@@ -517,9 +373,6 @@ export async function clearStorageCategory(
     case "chat_voice": return clearChatCategory("voice", options.keepDays);
     case "chat_media_files": return clearChatCategory("file", options.keepDays);
     case "moments_images": return clearMomentsImages(options.keepDays);
-    case "xiaohongshu_images": return clearXiaohongshuImages(options.keepDays);
-    case "local_music": return clearLocalMusic(options.keepDays);
-    case "dwelling_images": return clearDwellingImages();
     case "theme_assets": {
       const result = await cleanupOrphanThemeAssets();
       return { cleared: result.deletedAssets, freedBytes: result.freedBytes };

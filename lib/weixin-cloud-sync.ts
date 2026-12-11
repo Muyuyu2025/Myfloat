@@ -47,8 +47,6 @@ import {
   appendEmptyGenerateGuardMessage,
   applyVisionImagePromptLimit,
   buildChatBilingualInstruction,
-  buildMusicCloudMacro,
-  buildMusicLocalMacro,
   buildOfflineBilingualInstruction,
 } from "./chat-engine";
 import { nativeToolProtocolForConfig } from "./llm-provider-adapter";
@@ -59,7 +57,6 @@ import { getChatImageFromIndexedDB } from "./chat-asset-storage";
 import { buildCalendarScheduleMarker, getCurrentCalendarScheduleForPrompt } from "./calendar-storage";
 import { getWeekStartIso } from "./calendar-utils";
 import { buildCharacterTimeContext } from "./character-time";
-import { isNeteaseConfigured } from "./music-service";
 import { kvGet, kvSet, registerKvMigration } from "./kv-db";
 import { getWeixinCloudDeployedAt } from "./cloud-deploy-status";
 import {
@@ -153,9 +150,6 @@ export type WeixinCloudPromptContext = {
   customStickerExample: string;
   customStickerMap?: Record<string, string>;
   imageGeneration?: WeixinCloudImageGenerationContext;
-  musicLocal: string;
-  musicCloud: string;
-  musicOnlineHint: string;
   tools: string;
   chatBilingualInstruction: string;
   offlineBilingualInstruction: string;
@@ -735,9 +729,6 @@ export function buildWeixinCloudPromptMessages(
     unifiedRecentItems,
     customStickerNames: context.customStickerNames,
     customStickerExample: context.customStickerExample,
-    musicLocal: context.musicLocal,
-    musicCloud: context.musicCloud,
-    musicOnlineHint: context.musicOnlineHint,
     enableVision: context.enableVision,
     timeAware: context.timeAware,
     tools: context.tools,
@@ -1085,11 +1076,9 @@ async function buildWeixinCloudPromptContext(params: {
     resolveVisionImagePromptLimit(params.session),
   );
 
-  const [memResults, coreResults, musicLocal, musicCloud, customStickerMap, imageGeneration] = await Promise.all([
+  const [memResults, coreResults, customStickerMap, imageGeneration] = await Promise.all([
     retrieveMemoriesForPrompt(params.character.id, wbActivationContext, params.memoryConfig).catch(() => null),
     retrieveCoreMemoriesForPrompt(params.character.id, params.memoryConfig).catch(() => null),
-    buildMusicLocalMacro(),
-    buildMusicCloudMacro(),
     resolveCustomStickerMap(params.character.id).catch(() => ({} as Record<string, string>)),
     buildWeixinCloudImageGenerationContext(params.character.id).catch(() => undefined),
   ]);
@@ -1117,11 +1106,6 @@ async function buildWeixinCloudPromptContext(params: {
     customStickerExample: getCustomStickerExample(params.character.id),
     customStickerMap,
     imageGeneration,
-    musicLocal,
-    musicCloud,
-    musicOnlineHint: isNeteaseConfigured()
-      ? "- 你可以推荐任何歌曲，系统会在线搜索并播放。不局限于用户本地音乐库。\n"
-      : "\n",
     tools: toolsPrompt,
     chatBilingualInstruction: params.session.isGroup
       ? ""

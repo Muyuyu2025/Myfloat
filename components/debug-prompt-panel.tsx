@@ -28,8 +28,6 @@ import type { LLMMessage } from "@/lib/llm-prompt-assembler";
 import { getWeekStartIso } from "@/lib/calendar-utils";
 import { loadStorySessions, loadStoryMessages } from "@/lib/story-storage";
 import { previewStoryPromptPayload } from "@/lib/story-engine";
-import { loadVnSessions, loadVnMessages } from "@/lib/vn-storage";
-import { previewVnPromptPayload } from "@/lib/vn-engine";
 import { loadChatOfflineTurns } from "@/lib/chat-offline-storage";
 import { buildOfflinePromptHistory } from "@/lib/offline-prompt-builder";
 import { EXTRA_PROMPT_APPS, type ExtraPromptAppId } from "@/components/debug-prompt-registry";
@@ -37,13 +35,10 @@ import { previewCheckPhonePromptPayload } from "@/lib/checkphone-engine";
 import { CHECKPHONE_APP_SPECS, type CheckPhoneAppId } from "@/lib/checkphone-config";
 import { hydrateReadingStorage, loadBooks, loadChapters, loadAnnotations } from "@/lib/reading-storage";
 import { previewReadingAnnotationPrompt, previewReadingDiscussPrompt } from "@/lib/reading-engine";
-import { previewDwellingPromptPayload, type DwellingRefreshMode } from "@/lib/dwelling-engine";
 import { loadDiaryEntries } from "@/lib/diary-entry-storage";
 import { previewDiaryEntryPromptPayload } from "@/lib/diary-entry-engine";
 import { fetchNoteWall, fetchNoteWallComments } from "@/lib/notewall-client";
 import { previewNoteWallPromptPayload, type NoteWallReplyCandidate } from "@/lib/notewall-engine";
-import { loadXiaohongshuState } from "@/lib/xiaohongshu-storage";
-import { previewXiaohongshuPromptPayload } from "@/lib/xiaohongshu-engine";
 import { loadCoCreateSession } from "@/lib/cocreate-storage";
 import { previewCoCreatePromptPayload } from "@/lib/cocreate-engine";
 import { previewShoppingPromptPayload } from "@/lib/shopping-engine";
@@ -56,7 +51,7 @@ import type { CoCreateMode } from "@/lib/cocreate-types";
 import type { MapWorld, GameSave } from "@/lib/map-types";
 
 
-type CoreDebugMode = "chat" | "moments" | "calendar" | "story" | "vn";
+type CoreDebugMode = "chat" | "moments" | "calendar" | "story";
 type DebugMode = CoreDebugMode | ExtraPromptAppId;
 
 type UnifiedMessage = {
@@ -145,15 +140,6 @@ export function DebugPromptPanel() {
     } | null>(null);
     const [storyCharacterId, setStoryCharacterId] = useState<string>("");
 
-    // VN state
-    const [vnResult, setVnResult] = useState<{
-        messages: LLMMessage[];
-        characterName: string;
-        model: string;
-        presetName: string;
-    } | null>(null);
-    const [vnCharacterId, setVnCharacterId] = useState<string>("");
-
     // Extra app state
     const [extraResult, setExtraResult] = useState<PromptPreviewResult | null>(null);
     const [extraAppId, setExtraAppId] = useState<ExtraPromptAppId>("checkphone");
@@ -164,9 +150,7 @@ export function DebugPromptPanel() {
     const [readingChapters, setReadingChapters] = useState<BookChapter[]>([]);
     const [readingStorageVersion, setReadingStorageVersion] = useState(0);
     const [readingMode, setReadingMode] = useState<"annotate" | "discuss">("annotate");
-    const [dwellingMode, setDwellingMode] = useState<DwellingRefreshMode | "explore">("full");
     const [noteWallMode, setNoteWallMode] = useState<"note" | "reply">("note");
-    const [xiaohongshuMode, setXiaohongshuMode] = useState<"activity" | "reaction" | "comment" | "mention">("activity");
     const [coCreateMode, setCoCreateMode] = useState<CoCreateMode>("write");
     const [shoppingMode, setShoppingMode] = useState<"catalog" | "search">("catalog");
     const [shoppingQuery, setShoppingQuery] = useState("礼物");
@@ -242,7 +226,6 @@ export function DebugPromptPanel() {
         setMomentsResult(null);
         setCalendarResult(null);
         setStoryResult(null);
-        setVnResult(null);
         setExtraResult(null);
         setError(null);
         setExpandedIdx(new Set()); setBadgesShownIdx(new Set());
@@ -337,15 +320,6 @@ export function DebugPromptPanel() {
                 order: m._debugMeta?.order,
             }));
         }
-        if (mode === "vn" && vnResult) {
-            return vnResult.messages.map(m => ({
-                role: m.role,
-                content: m.content,
-                marker: m._debugMeta?.marker,
-                depth: m._debugMeta?.depth,
-                order: m._debugMeta?.order,
-            }));
-        }
         if (isExtraPromptMode(mode) && extraResult) {
             return extraResult.messages.map(m => ({
                 role: m.role,
@@ -366,9 +340,7 @@ export function DebugPromptPanel() {
                 ? calendarResult
                 : mode === "story"
                     ? storyResult
-                    : mode === "vn"
-                        ? vnResult
-                        : extraResult;
+                    : extraResult;
 
     // ── Chat Preview ──
     async function handleChatPreview() {
@@ -455,26 +427,6 @@ export function DebugPromptPanel() {
         }
     }
 
-    // ── VN Preview ──
-    async function handleVnPreview() {
-        if (!vnCharacterId) return;
-        setError(null);
-        setLoading(true);
-        try {
-            const session = loadVnSessions().find(s => s.characterId === vnCharacterId);
-            const history = session ? loadVnMessages(session.id) : [];
-            const result = await previewVnPromptPayload(vnCharacterId, history);
-            setVnResult(result);
-            setExpandedIdx(new Set()); setBadgesShownIdx(new Set());
-            requestAnimationFrame(() => { scrollRef.current?.scrollTo(0, 0); });
-        } catch (e) {
-            setError(e instanceof Error ? e.message : String(e));
-            setVnResult(null);
-        } finally {
-            setLoading(false);
-        }
-    }
-
     // ── Moments Preview ──
     async function handleMomentsPreview() {
         if (!selectedCharId) return;
@@ -544,8 +496,6 @@ export function DebugPromptPanel() {
                 } else {
                     result = await previewReadingAnnotationPrompt(book, chapter, annotations, extraCharacterId);
                 }
-            } else if (extraAppId === "dwelling") {
-                result = await previewDwellingPromptPayload(extraCharacterId, dwellingMode);
             } else if (extraAppId === "diary") {
                 const entries = loadDiaryEntries().filter(entry => entry.characterId === extraCharacterId);
                 result = await previewDiaryEntryPromptPayload(extraCharacterId, entries);
@@ -558,9 +508,6 @@ export function DebugPromptPanel() {
                     })))
                     : [];
                 result = await previewNoteWallPromptPayload(extraCharacterId, noteWallMode, wall.notes, candidates);
-            } else if (extraAppId === "xiaohongshu") {
-                const state = loadXiaohongshuState();
-                result = await previewXiaohongshuPromptPayload(extraCharacterId, xiaohongshuMode, state.notes, state.settings);
             } else if (extraAppId === "cocreate") {
                 const session = loadCoCreateSession(extraCharacterId);
                 result = await previewCoCreatePromptPayload(session, coCreateMode);
@@ -756,7 +703,6 @@ export function DebugPromptPanel() {
         ["moments", "朋友圈"],
         ["calendar", "日历"],
         ["story", "剧情"],
-        ["vn", "漫卷"],
         ...EXTRA_PROMPT_APPS.map(app => [app.id, app.label] as [DebugMode, string]),
     ];
 
@@ -939,14 +885,8 @@ export function DebugPromptPanel() {
         if (extraAppId === "reading") {
             return "实际上下文以阅读实际场景注入，不按章节注入，此处仅为模拟";
         }
-        if (extraAppId === "dwelling" && dwellingMode === "explore") {
-            return "实际上下文以栖所当前点击的房间、家具和物品注入，此处仅用首个物品模拟";
-        }
         if (extraAppId === "notewall" && noteWallMode === "reply") {
             return "实际上下文以便签墙真实触发的便签和评论注入，此处仅取候选便签模拟";
-        }
-        if (extraAppId === "xiaohongshu") {
-            return "实际上下文以小红书当前触发的笔记、评论或@注入，此处仅取现有数据模拟";
         }
         if (extraAppId === "cocreate") {
             return "实际上下文以共创当前会话和刚发送内容注入，此处仅基于已保存会话模拟";
@@ -994,25 +934,10 @@ export function DebugPromptPanel() {
                     </select>
                 </>
             )}
-            {extraAppId === "dwelling" && (
-                <select value={dwellingMode} onChange={e => setDwellingMode(e.target.value as DwellingRefreshMode | "explore")} className="pv-select">
-                    <option value="full">完整栖所</option>
-                    <option value="items">刷新物品</option>
-                    <option value="explore">探索物品</option>
-                </select>
-            )}
             {extraAppId === "notewall" && (
                 <select value={noteWallMode} onChange={e => setNoteWallMode(e.target.value as "note" | "reply")} className="pv-select">
                     <option value="note">生成便签</option>
                     <option value="reply">回复便签</option>
-                </select>
-            )}
-            {extraAppId === "xiaohongshu" && (
-                <select value={xiaohongshuMode} onChange={e => setXiaohongshuMode(e.target.value as "activity" | "reaction" | "comment" | "mention")} className="pv-select">
-                    <option value="activity">浏览互动</option>
-                    <option value="reaction">回应用户笔记</option>
-                    <option value="comment">回复评论</option>
-                    <option value="mention">回复@</option>
                 </select>
             )}
             {extraAppId === "cocreate" && (
@@ -1156,12 +1081,6 @@ export function DebugPromptPanel() {
                         {renderPreviewBtn(handleStoryPreview, loading || !storyCharacterId)}
                     </>
                 )}
-                {mode === "vn" && (
-                    <>
-                        {renderCharSelect(vnCharacterId, setVnCharacterId)}
-                        {renderPreviewBtn(handleVnPreview, loading || !vnCharacterId)}
-                    </>
-                )}
                 {isExtraPromptMode(mode) && renderExtraControls()}
                 {displayMessages.length > 0 && (
                     <button onClick={allMessagesExpanded ? collapseAll : expandAll} className="pv-btn pv-btn-ghost">
@@ -1236,7 +1155,6 @@ export function DebugPromptPanel() {
                                 : "选择聊天对象后点击「预览 Prompt」")
                             : mode === "moments" ? "选择角色后点击「预览」查看朋友圈 Prompt"
                             : mode === "calendar" ? "选择角色与日期后点击「预览」"
-                            : mode === "vn" ? "选择角色后点击「预览」查看漫卷 Prompt"
                             : mode === "story" ? "选择角色后点击「预览」查看剧情 Prompt"
                             : isExtraPromptMode(mode)
                                 ? EXTRA_PROMPT_APPS.find(app => app.id === mode)?.emptyText ?? "选择 APP 后点击「预览」"

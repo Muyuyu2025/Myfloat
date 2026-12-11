@@ -12,7 +12,7 @@ import { hasAccountPushSubscription } from "./push-client";
 import { isPersonalPushCloudActive, loadPersonalPushCloudState, personalPushFetch } from "./personal-push-cloud";
 import { removeTimedWakeSchedule } from "./timed-wake-storage";
 import { appendBridgeFeed } from "./reality-bridge/storage";
-import { loadScreenChatSettings, saveScreenChatAck } from "./reality-bridge/storage";
+import { loadScreenChatSettings } from "./reality-bridge/storage";
 
 type OutboxEntry = {
     id: string;
@@ -91,57 +91,8 @@ export async function consumeServerOutbox(options?: { silent?: boolean; force?: 
                     const meta = entry.meta || {};
 
                     if ((meta as { kind?: string }).kind === "bridge") {
-                        const bridgeMeta = meta as Record<string, unknown> & {
-                            reply?: { sessionId?: string; regexes?: RegexConfig[]; characterName?: string; userName?: string; appId?: string; appTags?: string[] } | null;
-                            screenChat?: boolean;
-                            screenChatCharacterId?: string;
-                            screenChatSequence?: number;
-                            screenChatResponseBatchId?: string;
-                            screenChatAssistantAt?: string;
-                        };
-                        const engine = await import("./reality-bridge/engine");
-                        const applied = await engine.applyServerBridgeEntry(bridgeMeta as Parameters<typeof engine.applyServerBridgeEntry>[0]);
-                        const replyMeta = bridgeMeta.reply || null;
-                        const replySessionId = applied.sessionId || replyMeta?.sessionId || "";
-                        if (entry.raw_text.trim() && replySessionId) {
-                            const responseBatchId = typeof bridgeMeta.screenChatResponseBatchId === "string"
-                                ? bridgeMeta.screenChatResponseBatchId
-                                : undefined;
-                            const existing = loadChatMessages(replySessionId);
-                            const alreadyImported = Boolean(
-                                responseBatchId && existing.some(message => message.responseBatchId === responseBatchId),
-                            );
-                            if (!alreadyImported) {
-                                let text = stripHallucinatedTimestamps(entry.raw_text.trim());
-                                const regexes = Array.isArray(replyMeta?.regexes) ? replyMeta.regexes : [];
-                                if (regexes.length > 0) {
-                                    const macroEngine = new MacroEngine(replyMeta?.characterName ?? "", replyMeta?.userName ?? "用户");
-                                    const activeTags = getActiveAppTags(replyMeta?.appId ?? "chat", { appTags: replyMeta?.appTags });
-                                    text = applyOutputRegex(text, regexes, { macroEngine, activeTags });
-                                }
-                                const { hasVisible, newCount, stateValues } = await parseAndSaveResponse(
-                                    text,
-                                    replySessionId,
-                                    0,
-                                    undefined,
-                                    existing,
-                                    {
-                                        silent: options?.silent !== false,
-                                        responseBatchId,
-                                        createdAt: bridgeMeta.screenChatAssistantAt,
-                                    },
-                                );
-                                if (hasVisible && newCount < 10) scheduleFollowUp(replySessionId, newCount, stateValues);
-                            }
-                            if (bridgeMeta.screenChat === true) reindexSessionMessageOrdersByTime(replySessionId);
-                        }
-                        if (
-                            bridgeMeta.screenChat === true
-                            && typeof bridgeMeta.screenChatCharacterId === "string"
-                            && Number.isSafeInteger(bridgeMeta.screenChatSequence)
-                        ) {
-                            saveScreenChatAck(bridgeMeta.screenChatCharacterId, Number(bridgeMeta.screenChatSequence));
-                        }
+                        // 现实桥已移除：服务端桥接条目不再落进聊天，直接确认丢弃，
+                        // 避免无人消费的条目反复拉取。
                         consumedIds.push(entry.id);
                         if (entry.trigger_key) handledTriggerKeys.add(entry.trigger_key);
                         continue;

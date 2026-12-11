@@ -1,4 +1,4 @@
-// components/music/mini-app-window.tsx — Draggable & resizable mini floating window
+// components/mini-app-window.tsx — Draggable & resizable mini floating window
 "use client";
 
 import { useRef, useState, useCallback, useEffect, type ReactNode } from "react";

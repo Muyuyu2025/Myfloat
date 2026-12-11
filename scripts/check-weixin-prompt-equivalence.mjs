@@ -102,7 +102,7 @@ const mkContext = (history) => ({
   unifiedRecentItems: history.map((m, i) => ({ kind: "history", timestamp: m.createdAt, historyIndex: i })),
   worldBookActivationContext: "", initialStateValues: [], longTermMemories: "", coreMemories: "",
   scheduleSummary: "", currentSchedule: "", customStickerNames: "", customStickerExample: "",
-  musicLocal: "", musicCloud: "", musicOnlineHint: "", tools: "", chatBilingualInstruction: "",
+  tools: "", chatBilingualInstruction: "",
   offlineBilingualInstruction: "", offlineSummaryTag: "summary", enableVision: false, mediaReply: true,
   timeAware: true, promptTimeZone: TZ, promptTimestampIncludeZone: false, nativeToolHistory: false,
 });

@@ -87,5 +87,3 @@ export const BRIDGE_INBOX_PREFIX = "bridge-inbox/";
 export const BRIDGE_OUTBOX_QUEUE_PATH = "bridge-outbox/queue.json";
 /** 状态快照目录：快捷指令覆盖写 bridge-state/<key>.json，角色工具按需读取 */
 export const BRIDGE_STATE_PREFIX = "bridge-state/";
-export const REALITY_BRIDGE_DATA_EVENT = "reality-bridge-data";
-export const REALITY_BRIDGE_APP_EVENT_NAME = "bridge.data";

@@ -6,7 +6,6 @@
 // 仅个人云激活且现实桥能力开启时生效（站点线不注入、不同步）。
 
 import { getWeixinCloudDeployedAt } from "./cloud-deploy-status";
-import { getInternalCapability, REALITY_BRIDGE_CAPABILITY_ID } from "./internal-capability-storage";
 import type { LLMMessage } from "./llm-prompt-assembler";
 import { isPersonalPushCloudActive } from "./personal-push-cloud";
 import {
@@ -73,11 +72,12 @@ export function buildOfflineShortcutContinuation(
   }
 }
 
-/** 现实桥离线动作的公共门槛：个人云激活 + 能力开启。 */
+// 现实桥 App 已删除：不再有界面可以新建/管理快捷动作，但之前已存好的动作
+// （lib/reality-bridge/storage.ts，推送基础设施的一部分）仍可继续用。
+// 门槛只剩个人云激活。
 function bridgeActionsUsable(): boolean {
   if (typeof window === "undefined" || !isPersonalPushCloudActive()) return false;
-  const capability = getInternalCapability(REALITY_BRIDGE_CAPABILITY_ID);
-  return Boolean(capability && capability.enabled && capability.mode !== "off");
+  return true;
 }
 
 function availableActions(): BridgeShortcutAction[] {

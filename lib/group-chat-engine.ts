@@ -14,8 +14,6 @@ import {
     sendLLMToolRequest,
     sendLLMToolStreamRequest,
     ChatEngineError,
-    buildMusicLocalMacro,
-    buildMusicCloudMacro,
     buildChatBilingualInstruction,
     buildOfflineBilingualInstruction,
     previewMessagesForApi,
@@ -39,7 +37,6 @@ import {
     type NativeChatToolBundle,
 } from "./chat-engine";
 import type { CustomAppPromptProfile } from "./custom-app-types";
-import { isNeteaseConfigured } from "./music-service";
 import { buildCalendarScheduleMarker, getCurrentCalendarScheduleForPrompt } from "./calendar-storage";
 import { getWeekStartIso } from "./calendar-utils";
 import {
@@ -417,14 +414,12 @@ async function buildGroupChatPromptMessages(
         ? `每个角色只能使用自己名下的表情包：\n${stickerRows.join("\n")}`
         : "无可用表情包，该功能不可用";
     const firstExample = members.map(m => getCustomStickerExample(m.character.id)).find(Boolean) || "";
-    const [musicLocal, musicCloud] = await Promise.all([buildMusicLocalMacro(), buildMusicCloudMacro()]);
     const activeMemberSchedules = members
         .map(m => ({ name: m.character.name, schedule: m.currentSchedule?.trim() || "" }))
         .filter(item => item.schedule && item.schedule !== "无");
     const currentSchedule = activeMemberSchedules.length > 0
         ? activeMemberSchedules.map(item => `${item.name}：${item.schedule}`).join("；")
         : "无";
-    const musicOnlineHint = isNeteaseConfigured() ? "- 你可以推荐任何歌曲，系统会在线搜索并播放。不局限于用户本地音乐库。\n" : "\n";
     const pluginPrompt = await runChatPluginTransform("prompt.system", {
         sessionId: session.id,
         isGroup: true,
@@ -471,10 +466,7 @@ async function buildGroupChatPromptMessages(
         unifiedRecentItems,
         customStickerNames: allStickerNames,
         customStickerExample: firstExample,
-        musicLocal,
-        musicCloud,
         currentSchedule,
-        musicOnlineHint,
         timeContext: groupTimeContext,
         memberTimeContexts,
         promptTimestampOptions: groupPromptTimestampOptions,

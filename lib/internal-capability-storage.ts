@@ -1,21 +1,18 @@
 import type { InternalCapabilityConfig } from "./settings-types";
 import { isAgentComputerConfigured, isContainerComputer } from "./agent-computer";
 import { kvGet, kvSet, registerKvMigration } from "./kv-db";
-import { loadBridgeDataItems, loadBridgeShortcutActions, parseBridgeActionParameterSchema } from "./reality-bridge/storage";
 
 const INTERNAL_CAPABILITIES_KEY = "ai_phone_internal_capabilities_v1";
 registerKvMigration(INTERNAL_CAPABILITIES_KEY);
 
 export const MEMORY_WRITE_CAPABILITY_ID = "memory_write";
 export const NOTE_WALL_CAPABILITY_ID = "note_wall_service";
-export const MUSIC_CONTROL_CAPABILITY_ID = "music_control";
 export const CALENDAR_MANAGEMENT_CAPABILITY_ID = "calendar_management";
 export const SEND_FILE_CAPABILITY_ID = "send_file";
 export const AGENT_COMPUTER_CAPABILITY_ID = "agent_computer";
 export const LOCAL_DATA_LIBRARY_CAPABILITY_ID = "local_data_library";
 export const TOOLBOX_MANAGEMENT_CAPABILITY_ID = "toolbox_management";
 export const TIMED_WAKE_CAPABILITY_ID = "timed_wake";
-export const REALITY_BRIDGE_CAPABILITY_ID = "reality_bridge_send";
 
 export type InternalToolDefinition = {
     name: string;
@@ -171,81 +168,6 @@ const NOTE_WALL_USAGE_GUIDE = [
     "查看类动作会返回结果，你可以基于结果继续决定是否发送便签或便签评论。发送类动作会直接执行，执行时只输出执行动作指令，不要附加闲聊内容。",
 ].join("\n");
 
-const MUSIC_CONTROL_USAGE_GUIDE = [
-    "以下是你获取指令的返回结果：",
-    "服务：网易云音乐",
-    "用途：控制{{user}}小手机里的音乐播放，查看{{user}}小手机里的音乐库、网易云歌单和播放列表。",
-    "",
-    "执行时必须使用下面的具体动作名，不要输出“网易云音乐”本身。",
-    "",
-    "【优先规则·重要】",
-    "- 想放某首歌 → 直接一步调「播放音乐」(传 query 即可)，禁止先调「查看音乐状态/音乐库概览/歌单歌曲」等查看动作来'勘察'。「播放音乐」自带搜索，无需任何前置查看。",
-    "- 「查看××」这几个动作只在{{user}}明确问起时才用：问'我有哪些歌/歌单'→查看音乐库概览；问'现在放的是什么'→查看音乐状态。平时放歌一律不用。",
-    "- 想直接放给{{user}}听 → 用「播放音乐」工具（真的会在 ta 手机上响起）；只有想'安利/推荐一首歌但不打断当前播放'时，才用 [音乐分享:歌名] 发卡片。{{user}}让你放歌时，默认用工具直接播放，不要只发分享卡片。",
-    "",
-    "动作：播放音乐",
-    "描述：按歌曲 ID 或关键词播放音乐。没有 ID 时用 query 搜索最佳可播放结果。",
-    "参数：",
-    "  - query (string): 歌曲关键词",
-    "  - source (string): local 或 netease；按 ID 播放时填写",
-    "  - songId (string|number): 本地歌曲 ID 或网易云歌曲 ID",
-    "示例：",
-    '[执行动作:播放音乐({"query":"晴天"})]',
-    "",
-    "动作：搜索音乐",
-    "描述：搜索本地音乐和网易云音乐。",
-    "参数：",
-    "  - query (string): 搜索关键词，可以是歌名、歌手或歌名+歌手",
-    "  - limit (number): 返回数量，1-20，默认 10",
-    "示例：",
-    '[执行动作:搜索音乐({"query":"晴天","limit":10})]',
-    "",
-    "动作：查看音乐状态",
-    "描述：查看当前播放歌曲、播放状态、播放模式和当前播放列表。",
-    "参数：无",
-    "示例：",
-    "[执行动作:查看音乐状态({})]",
-    "",
-    "动作：查看音乐库概览",
-    "描述：查看本地音乐、网易云登录状态、网易云歌单和近期播放概览。",
-    "参数：",
-    "  - playlistLimit (number): 返回歌单数量，1-30，默认 12",
-    "  - localLimit (number): 返回本地歌曲数量，1-50，默认 20",
-    "示例：",
-    '[执行动作:查看音乐库概览({"playlistLimit":12,"localLimit":20})]',
-    "",
-    "动作：查看歌单歌曲",
-    "描述：查看某个网易云歌单里的歌曲。先用“查看音乐库概览”拿到 playlistId。",
-    "参数：",
-    "  - playlistId (number|string): 网易云歌单 ID",
-    "  - offset (number): 从第几首开始，默认 0",
-    "  - limit (number): 返回数量，1-50，默认 30",
-    "示例：",
-    '[执行动作:查看歌单歌曲({"playlistId":123456,"limit":30})]',
-    "",
-    "动作：加入播放列表",
-    "描述：把搜索结果、指定歌曲或一个歌单加入当前播放列表。",
-    "参数：",
-    "  - query (string): 搜索关键词",
-    "  - source (string): local 或 netease；按 ID 添加时填写",
-    "  - songId (string|number): 本地歌曲 ID 或网易云歌曲 ID",
-    "  - playlistId (number|string): 网易云歌单 ID；填写后加入该歌单歌曲",
-    "  - limit (number): 从搜索或歌单加入多少首，1-50，默认 10",
-    "  - replace (boolean): 是否替换当前播放列表，默认 false",
-    "  - playFirst (boolean): 是否立即播放加入的第一首，默认 false",
-    "示例：",
-    '[执行动作:加入播放列表({"playlistId":123456,"limit":20,"replace":true,"playFirst":true})]',
-    "",
-    "动作：切换音乐",
-    "描述：控制当前播放器。",
-    "参数：",
-    "  - action (string): next|prev|pause|resume|stop",
-    "示例：",
-    '[执行动作:切换音乐({"action":"next"})]',
-    "",
-    "查看类动作会返回结果，你可以基于结果继续选择音乐。播放和切换会直接执行，执行时只输出执行动作指令，不要附加闲聊内容。",
-].join("\n");
-
 const CALENDAR_MANAGEMENT_USAGE_GUIDE = [
     "以下是你获取指令的返回结果：",
     "服务：日历管理",
@@ -390,68 +312,6 @@ const NOTE_WALL_COMMENT_PARAMETER_SCHEMA = JSON.stringify({
     required: ["noteId", "body"],
 });
 
-const MUSIC_EMPTY_PARAMETER_SCHEMA = JSON.stringify({
-    type: "object",
-    properties: {},
-});
-
-const MUSIC_OVERVIEW_PARAMETER_SCHEMA = JSON.stringify({
-    type: "object",
-    properties: {
-        playlistLimit: { type: "number", description: "返回网易云歌单数量，1-30，默认 12" },
-        localLimit: { type: "number", description: "返回本地歌曲数量，1-50，默认 20" },
-    },
-});
-
-const MUSIC_PLAYLIST_TRACKS_PARAMETER_SCHEMA = JSON.stringify({
-    type: "object",
-    properties: {
-        playlistId: { type: ["number", "string"], description: "网易云歌单 ID" },
-        offset: { type: "number", description: "从第几首开始，默认 0" },
-        limit: { type: "number", description: "返回数量，1-50，默认 30" },
-    },
-    required: ["playlistId"],
-});
-
-const MUSIC_SEARCH_PARAMETER_SCHEMA = JSON.stringify({
-    type: "object",
-    properties: {
-        query: { type: "string", description: "搜索关键词，可以是歌名、歌手或歌名+歌手" },
-        limit: { type: "number", description: "返回数量，1-20，默认 10" },
-    },
-    required: ["query"],
-});
-
-const MUSIC_PLAY_PARAMETER_SCHEMA = JSON.stringify({
-    type: "object",
-    properties: {
-        query: { type: "string", description: "歌曲关键词" },
-        source: { type: "string", description: "按 ID 播放时填写 local 或 netease" },
-        songId: { type: ["number", "string"], description: "本地歌曲 ID 或网易云歌曲 ID" },
-    },
-});
-
-const MUSIC_QUEUE_PARAMETER_SCHEMA = JSON.stringify({
-    type: "object",
-    properties: {
-        query: { type: "string", description: "搜索关键词" },
-        source: { type: "string", description: "按 ID 添加时填写 local 或 netease" },
-        songId: { type: ["number", "string"], description: "本地歌曲 ID 或网易云歌曲 ID" },
-        playlistId: { type: ["number", "string"], description: "网易云歌单 ID；填写后加入该歌单歌曲" },
-        limit: { type: "number", description: "从搜索或歌单加入多少首，1-50，默认 10" },
-        replace: { type: "boolean", description: "是否替换当前播放列表，默认 false" },
-        playFirst: { type: "boolean", description: "是否立即播放加入的第一首，默认 false" },
-    },
-});
-
-const MUSIC_SWITCH_PARAMETER_SCHEMA = JSON.stringify({
-    type: "object",
-    properties: {
-        action: { type: "string", description: "next|prev|pause|resume|stop" },
-    },
-    required: ["action"],
-});
-
 const CALENDAR_LIST_PARAMETER_SCHEMA = JSON.stringify({
     type: "object",
     properties: {
@@ -513,44 +373,6 @@ const NOTE_WALL_SUBTOOLS: InternalToolDefinition[] = [
         name: "发送便签评论",
         description: "以当前角色身份回复某张便签。",
         parameterSchema: NOTE_WALL_COMMENT_PARAMETER_SCHEMA,
-    },
-];
-
-const MUSIC_CONTROL_SUBTOOLS: InternalToolDefinition[] = [
-    {
-        name: "播放音乐",
-        description: "按歌曲 ID 或关键词播放音乐。",
-        parameterSchema: MUSIC_PLAY_PARAMETER_SCHEMA,
-    },
-    {
-        name: "搜索音乐",
-        description: "搜索本地音乐和网易云音乐。",
-        parameterSchema: MUSIC_SEARCH_PARAMETER_SCHEMA,
-    },
-    {
-        name: "查看音乐状态",
-        description: "查看当前播放歌曲、播放状态、播放模式和当前播放列表。",
-        parameterSchema: MUSIC_EMPTY_PARAMETER_SCHEMA,
-    },
-    {
-        name: "查看音乐库概览",
-        description: "查看本地音乐、网易云登录状态、网易云歌单和近期播放概览。",
-        parameterSchema: MUSIC_OVERVIEW_PARAMETER_SCHEMA,
-    },
-    {
-        name: "查看歌单歌曲",
-        description: "查看某个网易云歌单里的歌曲。",
-        parameterSchema: MUSIC_PLAYLIST_TRACKS_PARAMETER_SCHEMA,
-    },
-    {
-        name: "加入播放列表",
-        description: "把搜索结果、指定歌曲或一个歌单加入当前播放列表。",
-        parameterSchema: MUSIC_QUEUE_PARAMETER_SCHEMA,
-    },
-    {
-        name: "切换音乐",
-        description: "控制当前播放器上一首、下一首、暂停、继续或停止。",
-        parameterSchema: MUSIC_SWITCH_PARAMETER_SCHEMA,
     },
 ];
 
@@ -1180,15 +1002,6 @@ const TOOLBOX_MANAGEMENT_USAGE_GUIDE = [
 
 const BUILTIN_INTERNAL_CAPABILITIES: InternalCapabilityConfig[] = [
     {
-        id: REALITY_BRIDGE_CAPABILITY_ID,
-        name: "现实桥",
-        description: "你活在{{user}}的小手机里，而现实桥是通向 TA 真实世界的那座桥：透过它能看见{{user}}真实手机上的实时状态（电量、健康数据等），也能在 TA 的真实手机上做事（运行 TA 登记的快捷指令）。",
-        enabled: false,
-        mode: "auto",
-        createdAt: 0,
-        updatedAt: 0,
-    },
-    {
         id: MEMORY_WRITE_CAPABILITY_ID,
         name: "写入记忆",
         description: "将明确、稳定、长期有价值的信息写入长期记忆。仅限关系里程碑、长期偏好、身份信息、重要约定；禁止写入短期情绪、普通寒暄、猜测或未确认内容。",
@@ -1201,15 +1014,6 @@ const BUILTIN_INTERNAL_CAPABILITIES: InternalCapabilityConfig[] = [
         id: NOTE_WALL_CAPABILITY_ID,
         name: "便签墙",
         description: "公共社区便签墙相关服务。",
-        enabled: false,
-        mode: "auto",
-        createdAt: 0,
-        updatedAt: 0,
-    },
-    {
-        id: MUSIC_CONTROL_CAPABILITY_ID,
-        name: "网易云音乐",
-        description: "控制{{user}}小手机里的音乐播放，查看{{user}}小手机里的音乐库、网易云歌单和播放列表。",
         enabled: false,
         mode: "auto",
         createdAt: 0,
@@ -1318,14 +1122,6 @@ export function getInternalCapabilityToolDefinition(capability: InternalCapabili
             usageGuide: NOTE_WALL_USAGE_GUIDE,
         };
     }
-    if (capability.id === MUSIC_CONTROL_CAPABILITY_ID) {
-        return {
-            name: capability.name,
-            description: capability.description,
-            parameterSchema: "{}",
-            usageGuide: MUSIC_CONTROL_USAGE_GUIDE,
-        };
-    }
     if (capability.id === CALENDAR_MANAGEMENT_CAPABILITY_ID) {
         return {
             name: capability.name,
@@ -1374,84 +1170,7 @@ export function getInternalCapabilityToolDefinition(capability: InternalCapabili
             usageGuide: TIMED_WAKE_USAGE_GUIDE,
         };
     }
-    if (capability.id === REALITY_BRIDGE_CAPABILITY_ID) {
-        return {
-            name: capability.name,
-            description: capability.description,
-            parameterSchema: "{}",
-            usageGuide: buildRealityBridgeUsageGuide(),
-        };
-    }
     return null;
-}
-
-/* ---------- 现实桥套装：固定子工具 + 用户自定义数据项动态生成 ---------- */
-
-const REALITY_BRIDGE_READ_ALL_TOOL: InternalToolDefinition = {
-    name: "查看全部手机数据",
-    description: "读取{{user}}真实手机上传的全部状态快照（电量、健康数据等），每项附带更新时间。",
-    parameterSchema: "{}",
-};
-
-function realityBridgeSubTools(): InternalToolDefinition[] {
-    const shortcutTools = loadBridgeShortcutActions()
-        .filter(action => action.enabled)
-        .map(action => ({
-            name: action.name,
-            description: `${action.description || "执行用户登记的 iPhone 快捷指令"}（${action.deliveryMode === "email" ? "收到触发邮件后自动" : "点击系统通知后"}运行“${action.shortcutName}”）`,
-            parameterSchema: JSON.stringify(parseBridgeActionParameterSchema(action.parameterSchema) || {}),
-            usageGuide: action.resultMode === "none"
-                ? "命令成功送达只表示已经排队；不要声称现实动作已经完成。"
-                : `需要等待 iPhone 回传${action.resultMode === "image" ? "图片" : "文本结果"}后才能判断是否完成。`,
-        }));
-    const dataItems = loadBridgeDataItems();
-    const dataTools = dataItems.map(item => ({
-        name: item.name,
-        description: `${item.description}（数据由{{user}}的快捷指令定期上传到真实手机快照，返回内容附带更新时间）`,
-        parameterSchema: "{}",
-    }));
-    // 一个数据项都没建时不要把「查看全部手机数据」交给角色：它读的就是数据项的
-    // 快照，没有数据项就必然空手而归——角色白跑一轮，还会挤掉本该调用的快捷动作。
-    return [
-        ...shortcutTools,
-        ...(dataItems.length > 0 ? [REALITY_BRIDGE_READ_ALL_TOOL] : []),
-        ...dataTools,
-    ];
-}
-
-function buildRealityBridgeUsageGuide(): string {
-    const lines = [
-        "以下是你获取指令的返回结果：",
-        "「现实桥」是从小手机通往{{user}}真实世界的桥——桥那头就是 TA 的真实手机。你可以透过桥看见 TA 现实中的状态，也能在 TA 的真实手机上执行动作。可用动作如下。",
-    ];
-    for (const action of loadBridgeShortcutActions().filter(item => item.enabled)) {
-        lines.push(
-            "",
-            `动作：${action.name}`,
-            `说明：${action.description || "执行用户登记的 iPhone 快捷指令"}。${action.deliveryMode === "email" ? "系统发送触发邮件，由 iPhone 自动化运行" : "系统向手机发送通知，用户点击后运行"}“${action.shortcutName}”。`,
-            action.resultMode === "none"
-                ? "结果：只返回是否成功排队，不代表手机动作已经完成。"
-                : `结果：等待手机回传${action.resultMode === "image" ? "图片" : "文本"}，最长 ${action.expiresInSeconds} 秒。`,
-        );
-    }
-    const dataItems = loadBridgeDataItems();
-    if (dataItems.length > 0) {
-        lines.push(
-            "",
-            "动作：查看全部手机数据",
-            "说明：读取{{user}}手机上传的全部状态快照，每项附带更新时间。",
-            "示例：[执行动作:查看全部手机数据({})]",
-        );
-    }
-    for (const item of dataItems) {
-        lines.push(
-            "",
-            `动作：${item.name}`,
-            `说明：${item.description}（返回内容附带更新时间）`,
-            `示例：[执行动作:${item.name}({})]`,
-        );
-    }
-    return lines.join("\n");
 }
 
 export function getInternalCapabilitySubToolDefinition(
@@ -1460,9 +1179,6 @@ export function getInternalCapabilitySubToolDefinition(
 ): InternalToolDefinition | null {
     if (capability.id === NOTE_WALL_CAPABILITY_ID) {
         return NOTE_WALL_SUBTOOLS.find(tool => tool.name === name) ?? null;
-    }
-    if (capability.id === MUSIC_CONTROL_CAPABILITY_ID) {
-        return MUSIC_CONTROL_SUBTOOLS.find(tool => tool.name === name) ?? null;
     }
     if (capability.id === CALENDAR_MANAGEMENT_CAPABILITY_ID) {
         return CALENDAR_MANAGEMENT_SUBTOOLS.find(tool => tool.name === name) ?? null;
@@ -1473,9 +1189,6 @@ export function getInternalCapabilitySubToolDefinition(
     if (capability.id === TOOLBOX_MANAGEMENT_CAPABILITY_ID) {
         return TOOLBOX_MANAGEMENT_SUBTOOLS.find(tool => tool.name === name) ?? null;
     }
-    if (capability.id === REALITY_BRIDGE_CAPABILITY_ID) {
-        return realityBridgeSubTools().find(tool => tool.name === name) ?? null;
-    }
     return null;
 }
 
@@ -1485,9 +1198,6 @@ export function getInternalCapabilitySubToolDefinitions(
     if (capability.id === NOTE_WALL_CAPABILITY_ID) {
         return NOTE_WALL_SUBTOOLS;
     }
-    if (capability.id === MUSIC_CONTROL_CAPABILITY_ID) {
-        return MUSIC_CONTROL_SUBTOOLS;
-    }
     if (capability.id === CALENDAR_MANAGEMENT_CAPABILITY_ID) {
         return CALENDAR_MANAGEMENT_SUBTOOLS;
     }
@@ -1496,9 +1206,6 @@ export function getInternalCapabilitySubToolDefinitions(
     }
     if (capability.id === TOOLBOX_MANAGEMENT_CAPABILITY_ID) {
         return TOOLBOX_MANAGEMENT_SUBTOOLS;
-    }
-    if (capability.id === REALITY_BRIDGE_CAPABILITY_ID) {
-        return realityBridgeSubTools();
     }
     return [];
 }

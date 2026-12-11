@@ -9,7 +9,7 @@ export type CSSScheme = {
   id: string;
   name: string;
   css: string;
-  target: string; // "global" | "chat_app" | "chat_session" | "story" | "music" | "calendar"
+  target: string; // "global" | "chat_app" | "chat_session" | "story" | "calendar"
   createdAt: string;
 };
 
