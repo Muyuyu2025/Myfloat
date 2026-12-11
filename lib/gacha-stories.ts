@@ -618,6 +618,81 @@ export const GACHA_STORIES: Record<string, GachaStory> = {
   },
 };
 
+// ── 自己角色的恋爱剧情：运行时按模板生成 ──────────────────────
+// 模板用 TA 代称（不分男女），名字和人设代入；人设为空时用兜底句，人设过长截断到 40 字，
+// 保证纯文字版在 300–500 字之间。
+import { loadCharacters } from "./character-storage";
+import { parseOwnOutfitId } from "./gacha-pools";
+
+function fillTemplate(template: string, name: string, persona: string): string {
+  return template.replaceAll("{name}", name).replaceAll("{persona}", persona);
+}
+
+const OWN_STORY_TEXT_TEMPLATE =
+  "认识{name}的那天，天气好得不像话。你早就听说过{name}——{persona}可真正见到本人的那一刻，你还是忍不住多看了两眼。\n\n" +
+  "{name}先朝你打了招呼，语气自然得像是你们已经认识了很久。你们从天气聊到最近的小事，不知不觉就走出去了很远。你发现{name}说话的时候眼睛会亮起来，讲到开心的事还会忍不住笑出声。\n\n" +
+  "分别的时候，{name}忽然叫住你，问你明天要不要一起去个地方。你愣了一下，TA却一脸坦然：“就当是朋友之间的约会，怎么样？”你点了点头，TA立刻笑了起来，笑容比傍晚的夕阳还要暖。\n\n" +
+  "第二天你们如约见面。{name}比约定的时间早到了十分钟，手里还拿着两杯喝的，递给你一杯：“不知道你喜欢什么，就买了和我一样的。”你接过杯子，指尖碰到TA的手，两个人都笑了起来。\n\n" +
+  "回家的路上，晚风轻轻吹着。{name}走在你身边，忽然小声说：“今天过得真开心。以后……还能约你出来吗？”你看着TA认真的眼睛，轻轻点了点头。那一刻你忽然明白，有些人一旦遇见，就再也不想错过。";
+
+const OWN_STORY_CHOICES_TEMPLATE: { prompt: string; options: { label: string; outcome: string }[] }[] = [
+  {
+    prompt: "{name}问你明天想去哪里，你说：",
+    options: [
+      { label: "“去你最喜欢的地方。”", outcome: "{name}眼睛一亮，立刻开始盘算行程，兴奋得像个孩子。" },
+      { label: "“你决定，我都听你的。”", outcome: "{name}想了想，认真地说：“那我可要好好想想，不能让你失望。”" },
+    ],
+  },
+  {
+    prompt: "{name}把喝的递给你，你：",
+    options: [
+      { label: "接过来，顺手帮{name}拿着包", outcome: "{name}愣了一下，随即笑了：“那我请你喝第二杯。”" },
+      { label: "笑着说谢谢，问TA要不要一起坐会儿", outcome: "{name}点点头，在你身边坐下：“好啊，正好歇歇脚。”" },
+    ],
+  },
+  {
+    prompt: "分别的时候，{name}叫住你，你：",
+    options: [
+      { label: "回头问TA怎么了", outcome: "{name}挠挠头：“明天见，不见不散。”" },
+      { label: "假装没听见，继续往前走", outcome: "{name}在后面追上来：“喂！明天见！听见没有！”" },
+    ],
+  },
+];
+
+const OWN_STORY_ENDING_TEMPLATE =
+  "后来你们的约会多了一个固定流程：见面先买两杯喝的，一人一杯，谁也不许先喝完。";
+
+/** 按模板生成某位自己角色的专属恋爱剧情（两种模式都有）。 */
+export function buildOwnCharacterStory(character: { id: string; name: string; persona: string }): GachaStory {
+  const name = character.name;
+  const persona = character.persona?.trim() ? character.persona.trim().slice(0, 40) : "一个让人忍不住想靠近的人";
+  return {
+    cardId: `own:${character.id}`,
+    cardName: name,
+    text: fillTemplate(OWN_STORY_TEXT_TEMPLATE, name, persona),
+    choices: OWN_STORY_CHOICES_TEMPLATE.map(point => ({
+      prompt: fillTemplate(point.prompt, name, persona),
+      options: point.options.map(option => ({
+        label: fillTemplate(option.label, name, persona),
+        outcome: fillTemplate(option.outcome, name, persona),
+      })),
+    })) as GachaStory["choices"],
+    ending: fillTemplate(OWN_STORY_ENDING_TEMPLATE, name, persona),
+  };
+}
+
+/** 衣服卡的剧情就是归属角色的剧情：own 衣服卡映射到 own 角色卡。 */
+export function getStoryIdForCard(cardId: string): string {
+  const parsed = parseOwnOutfitId(cardId);
+  if (parsed) return `own:${parsed.characterId}`;
+  return cardId;
+}
+
 export function getGachaStory(cardId: string): GachaStory | undefined {
-  return GACHA_STORIES[cardId];
+  const storyId = getStoryIdForCard(cardId);
+  if (storyId.startsWith("own:")) {
+    const char = loadCharacters().find(c => c.id === storyId.slice(4));
+    return char ? buildOwnCharacterStory(char) : undefined;
+  }
+  return GACHA_STORIES[storyId];
 }

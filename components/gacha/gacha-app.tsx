@@ -22,14 +22,20 @@ import {
   GACHA_PITY_ROLE,
   GACHA_PITY_OUTFIT,
   RARITY_META,
-  rollRarity,
+  rollDrawRarity,
   pickRandom,
   getPoolCharacter,
   getOutfitCard,
+  getOwnCharacterCards,
+  getOwnOutfitCards,
+  getRoleCandidates,
+  getOutfitCandidates,
+  isOwnCharacter,
   resolveOutfitInstance,
   type GachaRarity,
+  type GachaCharacterCard,
 } from "@/lib/gacha-pools";
-import { getGachaStory, type GachaStory } from "@/lib/gacha-stories";
+import { getGachaStory, getStoryIdForCard, type GachaStory } from "@/lib/gacha-stories";
 import {
   loadGachaHistory,
   saveGachaEntry,
@@ -53,6 +59,12 @@ type DrawResult = {
   color?: string;
   isNew: boolean;
   refundCoins: number;
+  /** 抽到的是用户自己的角色卡/衣服。 */
+  isOwn?: boolean;
+  /** 抽到自己角色时的三件套奖励说明。 */
+  note?: string;
+  /** 抽到自己角色时用的头像（有头像时显示头像）。 */
+  avatar?: string | null;
 };
 
 function stars(rarity: GachaRarity): string {
@@ -99,59 +111,68 @@ export function GachaApp({ onClose }: { onClose: () => void }) {
     setDailyClaimed(hasClaimedDailyBonusToday());
   }
 
-  function drawSingle(poolId: PoolId, pityState: { pityRole: number; pityOutfit: number }): { result: DrawResult; pity: { pityRole: number; pityOutfit: number } } {
+  /**
+   * 分层抽：先按概率抽星级（保底到限强制 5 星），再在该星级内均匀抽卡。
+   * 角色池 = 静态 12 名 + 自己的角色卡（统一 4 星）；服装池 = 静态 18 件 + 自己角色的专属衣服。
+   * forced 用于十连保底（最后一抽强制 4 星）；保底 5 星优先于 forced。
+   */
+  function drawSingle(poolId: PoolId, pityState: { pityRole: number; pityOutfit: number }, forcedRarity: GachaRarity | null = null): { result: DrawResult; pity: { pityRole: number; pityOutfit: number } } {
     const limit = poolId === "role" ? GACHA_PITY_ROLE : GACHA_PITY_OUTFIT;
     const counter = poolId === "role" ? pityState.pityRole : pityState.pityOutfit;
-    const rarity: GachaRarity = counter + 1 >= limit ? 5 : rollRarity();
-    const poolItems = poolId === "role" ? GACHA_CHARACTERS : GACHA_OUTFITS;
-    const candidates = poolItems.filter(item => item.rarity === rarity);
-    const item = pickRandom(candidates.length > 0 ? candidates : poolItems.filter(i => i.rarity === 3));
-
-    let result: DrawResult;
-    let nextPity = { ...pityState };
-    if (rarity === 5) {
-      if (poolId === "role") nextPity.pityRole = 0; else nextPity.pityOutfit = 0;
-    } else if (poolId === "role") {
-      nextPity.pityRole = counter + 1;
-    } else {
-      nextPity.pityOutfit = counter + 1;
-    }
-
-    if (poolId === "role") {
-      const card = item as (typeof GACHA_CHARACTERS)[number];
-      const existing = findCharacterByPoolId(card.id);
-      if (existing) {
-        result = { poolId, rarity, itemId: card.id, itemName: card.name, characterName: card.name, isNew: false, refundCoins: RARITY_META[rarity].refundRole };
-      } else {
-        const created = createCharacter({
-          name: card.name,
-          avatar: null,
-          persona: card.persona,
-          personality: card.persona,
-          tags: [`gacha:${card.id}`],
-        });
-        saveCharacters([...loadCharacters(), created]);
-        result = { poolId, rarity, itemId: card.id, itemName: card.name, characterName: card.name, isNew: true, refundCoins: 0 };
-      }
-    } else {
-      const card = item as (typeof GACHA_OUTFITS)[number];
-      const color = pickRandom(card.colors);
-      const instanceId = `${card.id}::${color}`;
-      const characterName = getPoolCharacter(card.characterId)?.name ?? "角色";
-      const added = addOutfitInstance(card.characterId, instanceId);
-      result = {
-        poolId, rarity, itemId: card.id, itemName: card.name, characterName, color,
-        isNew: added, refundCoins: added ? 0 : RARITY_META[rarity].refundOutfit,
-      };
-    }
-
+    const { rarity, nextCounter } = rollDrawRarity(counter, limit, forcedRarity);
+    const nextPity = poolId === "role" ? { ...pityState, pityRole: nextCounter } : { ...pityState, pityOutfit: nextCounter };
+    const result = materializeDraw(poolId, rarity, loadCharacters());
     saveGachaEntry({
       poolId, rarity, itemId: result.itemId,
-      itemName: result.color ? `${result.characterName}·${result.itemName}·${result.color}` : result.itemName,
-      isNew: result.isNew, refundCoins: result.refundCoins,
+      itemName: poolId === "role" && result.isOwn ? `自己的${result.itemName}` : result.color ? `${result.characterName}·${result.itemName}·${result.color}` : result.itemName,
+      isNew: result.isNew, refundCoins: result.refundCoins, note: result.note,
     });
     if (result.refundCoins > 0) changeGameCoins(result.refundCoins);
     return { result, pity: nextPity };
+  }
+
+  /** 在已定星级内均匀抽一张并落袋（建卡 / 进衣柜 / 好感奖励）。不写历史、不返金币，由 drawSingle 统一处理。 */
+  function materializeDraw(poolId: PoolId, rarity: GachaRarity, allCharacters: Character[]): DrawResult {
+    if (poolId === "role") {
+      const item = pickRandom(getRoleCandidates(rarity, allCharacters));
+      if ("kind" in item) {
+        // 抽到了自己的角色卡：不重复建卡，奖励三件套——专属恋爱剧情（按模板随时可看）+ 好感 +5 + 一件专属衣服。
+        const char = allCharacters.find(c => c.id === item.characterId);
+        if (!char) return materializeStaticRole(pickRandom(GACHA_CHARACTERS.filter(c => c.rarity === rarity)));
+        changeAffection(char.id, 5);
+        const outfit = pickRandom(getOwnOutfitCards([char]));
+        const color = pickRandom(outfit.colors);
+        const added = addOutfitInstance(char.id, `${outfit.id}::${color}`);
+        const refund = added ? 0 : RARITY_META[outfit.rarity].refundOutfit;
+        const note = added
+          ? `好感 +5 · 获得${outfit.name}·${color}`
+          : `好感 +5 · ${outfit.name}·${color}已有，返还 ${refund} 金币`;
+        return { poolId, rarity, itemId: item.id, itemName: char.name, characterName: char.name, isNew: false, refundCoins: refund, isOwn: true, note, avatar: char.avatar };
+      }
+      return materializeStaticRole(item);
+    }
+    const item = pickRandom(getOutfitCandidates(rarity, allCharacters));
+    const color = pickRandom(item.colors);
+    const added = addOutfitInstance(item.characterId, `${item.id}::${color}`);
+    const refund = added ? 0 : RARITY_META[item.rarity].refundOutfit;
+    const characterName = "kind" in item ? item.characterName : getPoolCharacter(item.characterId)?.name ?? "角色";
+    return { poolId, rarity, itemId: item.id, itemName: item.name, characterName, color, isNew: added, refundCoins: refund, isOwn: "kind" in item };
+  }
+
+  function materializeStaticRole(card: GachaCharacterCard): DrawResult {
+    const existing = findCharacterByPoolId(card.id);
+    if (existing) {
+      return { poolId: "role", rarity: card.rarity, itemId: card.id, itemName: card.name, characterName: card.name, isNew: false, refundCoins: RARITY_META[card.rarity].refundRole };
+    }
+    const created = createCharacter({
+      name: card.name,
+      avatar: null,
+      persona: card.persona,
+      personality: card.persona,
+      tags: [`gacha:${card.id}`],
+    });
+    saveCharacters([...loadCharacters(), created]);
+    return { poolId: "role", rarity: card.rarity, itemId: card.id, itemName: card.name, characterName: card.name, isNew: true, refundCoins: 0 };
   }
 
   function doDraw(count: 1 | 10) {
@@ -165,48 +186,11 @@ export function GachaApp({ onClose }: { onClose: () => void }) {
     let pityState = loadGachaPity();
     const drawn: DrawResult[] = [];
     for (let i = 0; i < count; i++) {
-      const { result, pity: next } = drawSingle(pool, pityState);
+      // 十连保底：最后一抽若前面一张 4 星以上都没有，强制 4 星（正好 10 张，不多给）。
+      const forced = count === 10 && i === 9 && !drawn.some(d => d.rarity >= 4) ? 4 as GachaRarity : null;
+      const { result, pity: next } = drawSingle(pool, pityState, forced);
       pityState = next;
       drawn.push(result);
-    }
-    // 十连必出至少 1 张 4 星或以上
-    if (count === 10 && !drawn.some(d => d.rarity >= 4)) {
-      const last = drawn[drawn.length - 1];
-      const poolItems = pool === "role" ? GACHA_CHARACTERS : GACHA_OUTFITS;
-      const fourStar = pickRandom(poolItems.filter(i => i.rarity === 4));
-      if (pool === "role") {
-        const existing = findCharacterByPoolId(fourStar.id);
-        if (!existing) {
-          const created = createCharacter({
-            name: fourStar.name,
-            avatar: null,
-            persona: (fourStar as (typeof GACHA_CHARACTERS)[number]).persona,
-            personality: (fourStar as (typeof GACHA_CHARACTERS)[number]).persona,
-            tags: [`gacha:${fourStar.id}`],
-          });
-          saveCharacters([...loadCharacters(), created]);
-        }
-        drawn[drawn.length - 1] = {
-          poolId: pool, rarity: 4, itemId: fourStar.id, itemName: fourStar.name, characterName: fourStar.name,
-          isNew: !existing, refundCoins: existing ? RARITY_META[4].refundRole : 0,
-        };
-      } else {
-        const outfit = fourStar as (typeof GACHA_OUTFITS)[number];
-        const color = pickRandom(outfit.colors);
-        const added = addOutfitInstance(outfit.characterId, `${outfit.id}::${color}`);
-        drawn[drawn.length - 1] = {
-          poolId: pool, rarity: 4, itemId: outfit.id, itemName: outfit.name,
-          characterName: getPoolCharacter(outfit.characterId)?.name ?? "角色", color,
-          isNew: added, refundCoins: added ? 0 : RARITY_META[4].refundOutfit,
-        };
-      }
-      const fixed = drawn[drawn.length - 1];
-      saveGachaEntry({
-        poolId: pool, rarity: 4, itemId: fixed.itemId,
-        itemName: fixed.color ? `${fixed.characterName}·${fixed.itemName}·${fixed.color}` : fixed.itemName,
-        isNew: fixed.isNew, refundCoins: fixed.refundCoins,
-      });
-      if (fixed.refundCoins > 0) changeGameCoins(fixed.refundCoins);
     }
     saveGachaPity(pityState);
     setResults(drawn);
@@ -232,14 +216,18 @@ export function GachaApp({ onClose }: { onClose: () => void }) {
     const firstRead = markStoryRead(story.story.cardId);
     if (firstRead) {
       // 看完剧情该卡好感 +1（只加一次）：找卡对应的角色
-      const card = getPoolCharacter(story.story.cardId) ?? getOutfitCard(story.story.cardId);
-      const poolCharId = getPoolCharacter(story.story.cardId)?.id ?? (card && "characterId" in card ? card.characterId : undefined);
-      if (poolCharId) {
-        const char = findCharacterByPoolId(poolCharId);
-        if (char) {
-          changeAffection(char.id, 1);
-          setNotice(`${char.name} 好感 +1（看完剧情奖励）`);
-        }
+      const cardId = story.story.cardId;
+      let target: Character | undefined;
+      if (cardId.startsWith("own:")) {
+        target = loadCharacters().find(c => c.id === cardId.slice(4));
+      } else {
+        const card = getPoolCharacter(cardId) ?? getOutfitCard(cardId);
+        const poolCharId = getPoolCharacter(cardId)?.id ?? (card && "characterId" in card ? card.characterId : undefined);
+        if (poolCharId) target = findCharacterByPoolId(poolCharId);
+      }
+      if (target) {
+        changeAffection(target.id, 1);
+        setNotice(`${target.name} 好感 +1（看完剧情奖励）`);
       }
     }
     setStory(null);
@@ -253,13 +241,27 @@ export function GachaApp({ onClose }: { onClose: () => void }) {
   }
 
   const ownedRoleCards = characters.filter(char => (char.tags ?? []).some(tag => tag.startsWith("gacha:")));
+  // 抽到过的自己角色卡（角色池出过 own: 记录的角色）
+  const drawnOwnRoleIds = new Set(
+    loadGachaHistory()
+      .filter(entry => entry.poolId === "role" && entry.itemId.startsWith("own:"))
+      .map(entry => entry.itemId.slice(4)),
+  );
+  const drawnOwnCharacters = characters.filter(char => isOwnCharacter(char) && drawnOwnRoleIds.has(char.id));
+  // 全部角色名下的衣服（静态池角色按 gacha: 标签归并，自己角色按角色 id）
   const ownedOutfits: { instanceId: string; characterName: string }[] = [];
-  for (const char of ownedRoleCards) {
+  const seenOutfits = new Set<string>();
+  for (const char of characters) {
     for (const instanceId of getOwnedOutfitsForCharacter(char)) {
       const resolved = resolveOutfitInstance(instanceId);
-      if (resolved && !resolved.isDefault) ownedOutfits.push({ instanceId, characterName: char.name });
+      if (resolved && !resolved.isDefault && !seenOutfits.has(instanceId)) {
+        seenOutfits.add(instanceId);
+        ownedOutfits.push({ instanceId, characterName: resolved.characterName });
+      }
     }
   }
+  const ownCharacters = characters.filter(isOwnCharacter);
+  const ownOutfitCards = getOwnOutfitCards(ownCharacters);
 
   return (
     <div style={{ height: "100%", display: "flex", flexDirection: "column", background: "linear-gradient(180deg,#fff8e6 0%,#f3e8ff 60%,#e6e0ff 100%)", color: "#3a2b30" }}>
@@ -292,26 +294,40 @@ export function GachaApp({ onClose }: { onClose: () => void }) {
           <div style={{ display: "flex", gap: 8 }}>
             <button type="button" onClick={() => setPool("role")} style={{ flex: 1, border: pool === "role" ? "2px solid #7c3aed" : "2px solid #e6d9ff", background: pool === "role" ? "#ede9fe" : "#fff", borderRadius: 12, padding: "12px 8px", cursor: "pointer" }}>
               <div style={{ fontWeight: 800, fontSize: 15 }}>角色池</div>
-              <div style={{ fontSize: 11, color: "#8b7bb8", marginTop: 2 }}>12 名角色 · 保底 {pity.pityRole}/{GACHA_PITY_ROLE} 抽必出 5 星</div>
+              <div style={{ fontSize: 11, color: "#8b7bb8", marginTop: 2 }}>12 名角色 + 你的 {ownCharacters.length} 名 · 保底 {pity.pityRole}/{GACHA_PITY_ROLE} 抽必出 5 星</div>
             </button>
             <button type="button" onClick={() => setPool("outfit")} style={{ flex: 1, border: pool === "outfit" ? "2px solid #7c3aed" : "2px solid #e6d9ff", background: pool === "outfit" ? "#ede9fe" : "#fff", borderRadius: 12, padding: "12px 8px", cursor: "pointer" }}>
               <div style={{ fontWeight: 800, fontSize: 15 }}>服装池</div>
-              <div style={{ fontSize: 11, color: "#8b7bb8", marginTop: 2 }}>18 件衣服 · 保底 {pity.pityOutfit}/{GACHA_PITY_OUTFIT} 抽必出 5 星</div>
+              <div style={{ fontSize: 11, color: "#8b7bb8", marginTop: 2 }}>18 件衣服 + 你的 {ownOutfitCards.length} 件 · 保底 {pity.pityOutfit}/{GACHA_PITY_OUTFIT} 抽必出 5 星</div>
             </button>
           </div>
 
           <div style={{ background: "#fff", borderRadius: 14, padding: 12 }}>
             <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 8 }}>{pool === "role" ? "角色一览" : "服装一览"}</div>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-              {pool === "role" ? GACHA_CHARACTERS.map(card => (
-                <span key={card.id} style={{ border: `1px solid ${RARITY_META[card.rarity].color}55`, background: RARITY_META[card.rarity].bg, borderRadius: 999, padding: "4px 10px", fontSize: 12 }}>
-                  {stars(card.rarity)} {card.name}
-                </span>
-              )) : GACHA_OUTFITS.map(card => (
-                <span key={card.id} style={{ border: `1px solid ${RARITY_META[card.rarity].color}55`, background: RARITY_META[card.rarity].bg, borderRadius: 999, padding: "4px 10px", fontSize: 12 }}>
-                  {stars(card.rarity)} {card.name}（{getPoolCharacter(card.characterId)?.name}）
-                </span>
-              ))}
+              {pool === "role" ? (<>
+                {GACHA_CHARACTERS.map(card => (
+                  <span key={card.id} style={{ border: `1px solid ${RARITY_META[card.rarity].color}55`, background: RARITY_META[card.rarity].bg, borderRadius: 999, padding: "4px 10px", fontSize: 12 }}>
+                    {stars(card.rarity)} {card.name}
+                  </span>
+                ))}
+                {getOwnCharacterCards(ownCharacters).map(card => (
+                  <span key={card.id} style={{ border: `1px solid ${RARITY_META[card.rarity].color}55`, background: RARITY_META[card.rarity].bg, borderRadius: 999, padding: "4px 10px", fontSize: 12 }}>
+                    {stars(card.rarity)} {card.name}（你的）
+                  </span>
+                ))}
+              </>) : (<>
+                {GACHA_OUTFITS.map(card => (
+                  <span key={card.id} style={{ border: `1px solid ${RARITY_META[card.rarity].color}55`, background: RARITY_META[card.rarity].bg, borderRadius: 999, padding: "4px 10px", fontSize: 12 }}>
+                    {stars(card.rarity)} {card.name}（{getPoolCharacter(card.characterId)?.name}）
+                  </span>
+                ))}
+                {ownOutfitCards.map(card => (
+                  <span key={card.id} style={{ border: `1px solid ${RARITY_META[card.rarity].color}55`, background: RARITY_META[card.rarity].bg, borderRadius: 999, padding: "4px 10px", fontSize: 12 }}>
+                    {stars(card.rarity)} {card.name}
+                  </span>
+                ))}
+              </>)}
             </div>
           </div>
 
@@ -325,11 +341,11 @@ export function GachaApp({ onClose }: { onClose: () => void }) {
           </div>
           {coins < GACHA_SINGLE_COST ? <div style={{ fontSize: 12, color: "#b91c1c", textAlign: "center" }}>金币不足，去约会/直播赚金币。</div> : null}
           <div style={{ fontSize: 11, color: "#8b7bb8", textAlign: "center", lineHeight: 1.6 }}>
-            概率：3 星 70% · 4 星 27% · 5 星 3%<br />十连必出至少 1 张 4 星或以上 · 角色池 60 抽保底 5 星 · 服装池 50 抽保底 5 星<br />重复的卡返还金币（角色 3星30 / 4星100 / 5星300；衣服 3星20 / 4星60 / 5星200）
+            概率：3 星 70% · 4 星 27% · 5 星 3%<br />十连必出至少 1 张 4 星或以上 · 角色池 60 抽保底 5 星 · 服装池 50 抽保底 5 星（保底只针对 5 星）<br />你的角色卡统一算 4 星，抽到奖励好感 +5、一件专属衣服和专属恋爱剧情；你的衣服分日常装 3 星、约会装/节日装 4 星<br />重复的卡返还金币（角色 3星30 / 4星100 / 5星300；衣服 3星20 / 4星60 / 5星200）
           </div>
 
           <button type="button" onClick={() => setView("collection")} style={{ border: "1px solid #e6d9ff", background: "#fff", borderRadius: 12, padding: "12px", fontWeight: 700, fontSize: 14, cursor: "pointer", color: "#6d28d9" }}>
-            📚 我的卡册（{ownedRoleCards.length} 名角色 · {ownedOutfits.length} 件衣服）
+            📚 我的卡册（{ownedRoleCards.length + drawnOwnCharacters.length} 名角色 · {ownedOutfits.length} 件衣服）
           </button>
 
           {history.length > 0 ? (
@@ -338,7 +354,7 @@ export function GachaApp({ onClose }: { onClose: () => void }) {
               {history.map(entry => (
                 <div key={entry.id} style={{ display: "flex", justifyContent: "space-between", gap: 8, padding: "5px 0", fontSize: 12, borderTop: "1px solid #f3e8ff" }}>
                   <span>{stars(entry.rarity)} {entry.itemName}</span>
-                  <span style={{ color: entry.isNew ? "#16a34a" : "#8b7bb8", flexShrink: 0 }}>{entry.isNew ? "新！" : `返还 ${entry.refundCoins} 金币`}</span>
+                  <span style={{ color: entry.isNew ? "#16a34a" : "#8b7bb8", flexShrink: 0, textAlign: "right" }}>{entry.note ?? (entry.isNew ? "新！" : `返还 ${entry.refundCoins} 金币`)}</span>
                 </div>
               ))}
             </div>
@@ -357,14 +373,25 @@ export function GachaApp({ onClose }: { onClose: () => void }) {
               return (
                 <div key={i} style={{ background: result.rarity === 5 ? "linear-gradient(135deg,#fef3c7,#fde68a)" : "#fff", border: `2px solid ${meta.color}`, borderRadius: 16, padding: 14, textAlign: "center", boxShadow: result.rarity === 5 ? "0 0 24px rgba(217,119,6,.45)" : "none" }}>
                   <div style={{ fontSize: 13, fontWeight: 800, color: meta.color }}>{stars(result.rarity)} {meta.label}</div>
-                  <div style={{ fontSize: 28, margin: "6px 0" }}>{result.poolId === "role" ? "👤" : "👗"}</div>
+                  {result.poolId === "role" && result.avatar ? (
+                    <img src={result.avatar} alt={result.itemName} style={{ width: 56, height: 56, borderRadius: "50%", objectFit: "cover", margin: "6px auto", display: "block" }} />
+                  ) : (
+                    <div style={{ fontSize: 28, margin: "6px 0" }}>{result.poolId === "role" ? "👤" : "👗"}</div>
+                  )}
                   <div style={{ fontWeight: 800, fontSize: 15 }}>{result.itemName}</div>
                   <div style={{ fontSize: 12, color: "#8b7bb8", marginTop: 2 }}>
                     {result.poolId === "outfit" ? `${result.characterName} · ${result.color}` : "角色卡"}
                   </div>
-                  <div style={{ fontSize: 12, marginTop: 6, fontWeight: 700, color: result.isNew ? "#16a34a" : "#8b7bb8" }}>
-                    {result.isNew ? "新卡！" : `已拥有，返还 ${result.refundCoins} 金币`}
-                  </div>
+                  {result.isOwn && result.poolId === "role" ? (
+                    <div style={{ fontSize: 12, marginTop: 6, fontWeight: 700, color: "#6d28d9" }}>抽到了你自己的 {result.characterName}！已解锁专属恋爱剧情</div>
+                  ) : null}
+                  {result.note ? (
+                    <div style={{ fontSize: 12, marginTop: 6, fontWeight: 700, color: "#16a34a" }}>{result.note}</div>
+                  ) : (
+                    <div style={{ fontSize: 12, marginTop: 6, fontWeight: 700, color: result.isNew ? "#16a34a" : "#8b7bb8" }}>
+                      {result.isNew ? "新卡！" : `已拥有，返还 ${result.refundCoins} 金币`}
+                    </div>
+                  )}
                   <button type="button" onClick={() => openStory(result.itemId, result.itemName)} style={{ marginTop: 8, border: `1px solid ${meta.color}`, background: "#fff", borderRadius: 999, padding: "5px 12px", fontSize: 12, cursor: "pointer", color: meta.color, display: "inline-flex", alignItems: "center", gap: 4 }}>
                     <BookOpen size={13} /> 看恋爱剧情
                   </button>
@@ -422,13 +449,14 @@ export function GachaApp({ onClose }: { onClose: () => void }) {
       {view === "collection" ? (
         <div style={{ flex: 1, overflowY: "auto", padding: 12, display: "flex", flexDirection: "column", gap: 12 }}>
           <div style={{ display: "flex", gap: 8 }}>
-            <button type="button" onClick={() => setCollectionTab("role")} style={{ flex: 1, border: collectionTab === "role" ? "2px solid #7c3aed" : "2px solid #e6d9ff", background: collectionTab === "role" ? "#ede9fe" : "#fff", borderRadius: 10, padding: "10px", fontWeight: 700, cursor: "pointer" }}>角色（{ownedRoleCards.length}）</button>
+            <button type="button" onClick={() => setCollectionTab("role")} style={{ flex: 1, border: collectionTab === "role" ? "2px solid #7c3aed" : "2px solid #e6d9ff", background: collectionTab === "role" ? "#ede9fe" : "#fff", borderRadius: 10, padding: "10px", fontWeight: 700, cursor: "pointer" }}>角色（{ownedRoleCards.length + drawnOwnCharacters.length}）</button>
             <button type="button" onClick={() => setCollectionTab("outfit")} style={{ flex: 1, border: collectionTab === "outfit" ? "2px solid #7c3aed" : "2px solid #e6d9ff", background: collectionTab === "outfit" ? "#ede9fe" : "#fff", borderRadius: 10, padding: "10px", fontWeight: 700, cursor: "pointer" }}>衣服（{ownedOutfits.length}）</button>
           </div>
           {collectionTab === "role" ? (
-            ownedRoleCards.length === 0 ? (
+            ownedRoleCards.length + drawnOwnCharacters.length === 0 ? (
               <div style={{ background: "#fff", borderRadius: 12, padding: 16, fontSize: 14, textAlign: "center", color: "#8b7bb8" }}>还没有抽到角色，去角色池抽一张吧。</div>
-            ) : ownedRoleCards.map(char => {
+            ) : (<>
+              {ownedRoleCards.map(char => {
               const poolId = (char.tags ?? []).find(t => t.startsWith("gacha:"))?.slice("gacha:".length) ?? "";
               const card = getPoolCharacter(poolId);
               const read = hasReadStory(poolId);
@@ -444,14 +472,34 @@ export function GachaApp({ onClose }: { onClose: () => void }) {
                   </button>
                 </div>
               );
-            })
+              })}
+              {drawnOwnCharacters.map(char => {
+                const read = hasReadStory(`own:${char.id}`);
+                return (
+                  <div key={char.id} style={{ background: "#fff", borderRadius: 12, padding: 12, display: "flex", gap: 10, alignItems: "center" }}>
+                    {char.avatar ? (
+                      <img src={char.avatar} alt={char.name} style={{ width: 44, height: 44, borderRadius: "50%", objectFit: "cover", flexShrink: 0 }} />
+                    ) : (
+                      <span style={{ width: 44, height: 44, borderRadius: "50%", background: "linear-gradient(135deg,#c4b5fd,#7c3aed)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18, fontWeight: 700, flexShrink: 0 }}>{char.name.slice(0, 1)}</span>
+                    )}
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontWeight: 700 }}>{char.name} <span style={{ color: "#9333ea", fontSize: 12 }}>★★★★☆ 你的角色</span></div>
+                      <div style={{ fontSize: 12, color: "#8b7bb8", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{char.persona}</div>
+                    </div>
+                    <button type="button" onClick={() => openStory(`own:${char.id}`, char.name)} style={{ border: "1px solid #e6d9ff", background: "#faf5ff", borderRadius: 999, padding: "6px 12px", fontSize: 12, cursor: "pointer", display: "flex", alignItems: "center", gap: 4 }}>
+                      {read ? <Check size={13} color="#16a34a" /> : <BookOpen size={13} />} 剧情
+                    </button>
+                  </div>
+                );
+              })}
+            </>)
           ) : (
             ownedOutfits.length === 0 ? (
               <div style={{ background: "#fff", borderRadius: 12, padding: 16, fontSize: 14, textAlign: "center", color: "#8b7bb8" }}>还没有抽到衣服，去服装池抽一件吧。</div>
             ) : ownedOutfits.map(({ instanceId, characterName }) => {
               const resolved = resolveOutfitInstance(instanceId);
               if (!resolved) return null;
-              const read = hasReadStory(resolved.outfitId);
+              const read = hasReadStory(getStoryIdForCard(resolved.outfitId));
               return (
                 <div key={instanceId} style={{ background: "#fff", borderRadius: 12, padding: 12, display: "flex", gap: 10, alignItems: "center" }}>
                   <span style={{ width: 44, height: 44, borderRadius: 12, background: RARITY_META[resolved.rarity].bg, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20 }}>👗</span>

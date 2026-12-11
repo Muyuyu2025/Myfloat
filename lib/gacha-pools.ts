@@ -1,7 +1,11 @@
 // lib/gacha-pools.ts
-// 抽卡卡池数据（全部写死）。星级按恋与深空：3 星／4 星／5 星。
+// 抽卡卡池数据。星级按恋与深空：3 星／4 星／5 星。
 // 每件衣服归属一个角色（只能该角色穿），有 2–3 个颜色款；抽到时随机一个颜色。
 // 衣服外观参照恋与深空的衣服风格（配色、细节、质感），不直接搬原画素材。
+// 池子分两层：静态 12 名新角色 + 18 件衣服（写死）；动态是用户自己的角色卡（运行时读库，统一算 4 星）
+// 和自己角色的专属衣服（日常装 3 星、约会装/节日装 4 星）。
+import type { Character } from "./character-types";
+import { loadCharacters } from "./character-storage";
 export type GachaRarity = 3 | 4 | 5;
 
 export type GachaCharacterCard = {
@@ -82,6 +86,114 @@ export function getOutfitCard(outfitId: string): GachaOutfitCard | undefined {
     ?? DEFAULT_OUTFITS.find(card => card.id === outfitId);
 }
 
+// ── 动态池：用户自己的角色卡 ──────────────────────────────────
+
+/** 用户自己的角色卡：运行时从角色库读，统一算 4 星。卡 id 为 `own:${characterId}`。 */
+export type OwnCharacterCard = {
+  kind: "own";
+  id: string;
+  characterId: string;
+  name: string;
+  rarity: 4;
+  persona: string;
+  avatar: string | null;
+};
+
+/** 用户自己角色的专属衣服：卡 id 为 `own_outfit:${characterId}:${slot}`。 */
+export type OwnOutfitCard = {
+  kind: "own";
+  id: string;
+  characterId: string;
+  characterName: string;
+  name: string;
+  rarity: 3 | 4;
+  colors: string[];
+};
+
+/** 自己角色专属衣服的颜色款（写死）。 */
+export const OWN_OUTFIT_COLORS: string[] = ["月白", "樱粉", "墨青"];
+
+export const OWN_OUTFIT_SLOTS: { slot: "daily" | "date" | "festival"; suffix: string; rarity: 3 | 4 }[] = [
+  { slot: "daily", suffix: "日常装", rarity: 3 },
+  { slot: "date", suffix: "约会装", rarity: 4 },
+  { slot: "festival", suffix: "节日装", rarity: 4 },
+];
+
+export function ownOutfitId(characterId: string, slot: string): string {
+  return `own_outfit:${characterId}:${slot}`;
+}
+
+export function parseOwnOutfitId(outfitId: string): { characterId: string; slot: string } | null {
+  if (!outfitId.startsWith("own_outfit:")) return null;
+  const rest = outfitId.slice("own_outfit:".length);
+  const sep = rest.lastIndexOf(":");
+  if (sep <= 0) return null;
+  return { characterId: rest.slice(0, sep), slot: rest.slice(sep + 1) };
+}
+
+/** 抽卡池里来的角色（tags 带 gacha:）不算“自己的角色卡”，只算用户自建/导入的角色。 */
+export function isOwnCharacter(character: Character): boolean {
+  return !(character.tags ?? []).some(tag => tag.startsWith("gacha:"));
+}
+
+export function getOwnCharacterCards(characters: Character[]): OwnCharacterCard[] {
+  return characters.filter(isOwnCharacter).map(char => ({
+    kind: "own",
+    id: `own:${char.id}`,
+    characterId: char.id,
+    name: char.name,
+    rarity: 4,
+    persona: char.persona || "",
+    avatar: char.avatar,
+  }));
+}
+
+export function buildOwnOutfitCard(character: Character, slot: "daily" | "date" | "festival"): OwnOutfitCard {
+  const def = OWN_OUTFIT_SLOTS.find(item => item.slot === slot) ?? OWN_OUTFIT_SLOTS[0];
+  return {
+    kind: "own",
+    id: ownOutfitId(character.id, def.slot),
+    characterId: character.id,
+    characterName: character.name,
+    name: `${character.name}的${def.suffix}`,
+    rarity: def.rarity,
+    colors: [...OWN_OUTFIT_COLORS],
+  };
+}
+
+export function getOwnOutfitCards(characters: Character[]): OwnOutfitCard[] {
+  const cards: OwnOutfitCard[] = [];
+  for (const char of characters.filter(isOwnCharacter)) {
+    for (const def of OWN_OUTFIT_SLOTS) cards.push(buildOwnOutfitCard(char, def.slot));
+  }
+  return cards;
+}
+
+export function getOwnOutfitCard(outfitId: string, characters: Character[]): OwnOutfitCard | undefined {
+  const parsed = parseOwnOutfitId(outfitId);
+  if (!parsed) return undefined;
+  const char = characters.find(c => c.id === parsed.characterId);
+  if (!char || !isOwnCharacter(char)) return undefined;
+  const def = OWN_OUTFIT_SLOTS.find(item => item.slot === parsed.slot);
+  if (!def) return undefined;
+  return buildOwnOutfitCard(char, def.slot);
+}
+
+export type RoleCandidate = GachaCharacterCard | OwnCharacterCard;
+export type OutfitCandidate = GachaOutfitCard | OwnOutfitCard;
+
+/** 该星级的角色候选：静态 + 动态合并。自己的角色统一算 4 星，只进 4 星档。 */
+export function getRoleCandidates(rarity: GachaRarity, ownCharacters: Character[]): RoleCandidate[] {
+  const own = rarity === 4 ? getOwnCharacterCards(ownCharacters) : [];
+  return [...GACHA_CHARACTERS.filter(card => card.rarity === rarity), ...own];
+}
+
+/** 该星级的衣服候选：静态 + 动态合并。自己角色的日常装 3 星、约会装/节日装 4 星。 */
+export function getOutfitCandidates(rarity: GachaRarity, ownCharacters: Character[]): OutfitCandidate[] {
+  const own = getOwnOutfitCards(ownCharacters).filter(card => card.rarity === rarity);
+  return [...GACHA_OUTFITS.filter(card => card.rarity === rarity), ...own];
+}
+
 export type ResolvedOutfit = {
   outfitId: string;
   name: string;
@@ -92,10 +204,24 @@ export type ResolvedOutfit = {
   isDefault: boolean;
 };
 
-/** 解析衣服实例 id（`${outfitId}::${color}`）为展示信息。 */
+/** 解析衣服实例 id（`${outfitId}::${color}`）为展示信息。自己角色的衣服按 own_outfit 解析。 */
 export function resolveOutfitInstance(instanceId: string): ResolvedOutfit | null {
   const [outfitId, color] = instanceId.split("::");
   if (!outfitId) return null;
+  const own = parseOwnOutfitId(outfitId);
+  if (own) {
+    const card = getOwnOutfitCard(outfitId, loadCharacters());
+    if (!card) return null;
+    return {
+      outfitId,
+      name: card.name,
+      color: color || card.colors[0],
+      rarity: card.rarity,
+      characterId: card.characterId,
+      characterName: card.characterName,
+      isDefault: false,
+    };
+  }
   const card = getOutfitCard(outfitId);
   if (!card) return null;
   const characterName = card.characterId === "any"
@@ -118,6 +244,17 @@ export function rollRarity(random: () => number = Math.random): GachaRarity {
   if (roll < GACHA_RATES[5]) return 5;
   if (roll < GACHA_RATES[5] + GACHA_RATES[4]) return 4;
   return 3;
+}
+
+/**
+ * 分层抽：先按概率抽星级，再在该星级内均匀抽卡。
+ * 保底到限强制 5 星（保底只针对 5 星，自己的角色是 4 星，不参与保底）。
+ * forced 用于十连保底（最后一抽强制 4 星）；保底 5 星优先于 forced。
+ * 返回该抽的星级与下一保底计数。
+ */
+export function rollDrawRarity(counter: number, limit: number, forced: GachaRarity | null, random: () => number = Math.random): { rarity: GachaRarity; nextCounter: number } {
+  const rarity = counter + 1 >= limit ? 5 : forced ?? rollRarity(random);
+  return { rarity, nextCounter: rarity === 5 ? 0 : counter + 1 };
 }
 
 export function pickRandom<T>(items: T[], random: () => number = Math.random): T {

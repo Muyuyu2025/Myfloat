@@ -18,6 +18,8 @@ export type GachaHistoryEntry = {
   itemName: string;
   isNew: boolean;
   refundCoins: number;
+  /** 抽到自己角色时的三件套奖励说明（如“好感 +5 · 获得约会装·樱粉”）。 */
+  note?: string;
   createdAt: string;
 };
 
