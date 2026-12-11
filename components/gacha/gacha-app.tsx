@@ -3,7 +3,7 @@
 // 每张卡都有恋爱剧情（恋与制作人式），纯文字版和选项版两种模式都保留、用户自选。
 // 视觉：与小手机其他自带 App 一致的默认长相（PageShell + menu-group/g-card/ui-btn 等默认组件）。
 import { useEffect, useState } from "react";
-import { Coins, BookOpen, Check, ChevronRight, Gift, Layers, Shirt } from "lucide-react";
+import { Coins, BookOpen, Check, ChevronRight, Gift, Layers, Shirt, Star } from "lucide-react";
 import { PageShell } from "@/components/ui/page-shell";
 import { loadCharacters, createCharacter, saveCharacters } from "@/lib/character-storage";
 import type { Character } from "@/lib/character-types";
@@ -289,8 +289,8 @@ export function GachaApp({ onClose }: { onClose: () => void }) {
           <>
             <div className="g-card">
               <div style={{ display: "flex", gap: 8 }}>
-                <button type="button" className="ui-chip" data-selected={pool === "role" ? "" : undefined} onClick={() => setPool("role")}>角色池</button>
-                <button type="button" className="ui-chip" data-selected={pool === "outfit" ? "" : undefined} onClick={() => setPool("outfit")}>服装池</button>
+                <button type="button" className="ui-chip" data-selected={pool === "role" ? "" : undefined} style={pool === "role" ? { background: "#eee7f7", color: "#7d68a3" } : undefined} onClick={() => setPool("role")}>角色池</button>
+                <button type="button" className="ui-chip" data-selected={pool === "outfit" ? "" : undefined} style={pool === "outfit" ? { background: "#eee7f7", color: "#7d68a3" } : undefined} onClick={() => setPool("outfit")}>服装池</button>
               </div>
               <div style={{ fontSize: 12.5, color: "var(--c-text)", lineHeight: 1.6 }}>
                 {pool === "role"
@@ -299,12 +299,15 @@ export function GachaApp({ onClose }: { onClose: () => void }) {
                 <br />
                 {coins} 金币 · {pool === "role" ? `角色池保底 ${pity.pityRole}/${GACHA_PITY_ROLE}` : `服装池保底 ${pity.pityOutfit}/${GACHA_PITY_OUTFIT}`}
               </div>
+              <div aria-hidden="true" style={{ height: 2, borderRadius: 999, background: "rgba(201, 164, 92, 0.16)", overflow: "hidden" }}>
+                <div style={{ width: `${Math.min(100, ((pool === "role" ? pity.pityRole : pity.pityOutfit) / (pool === "role" ? GACHA_PITY_ROLE : GACHA_PITY_OUTFIT)) * 100)}%`, height: "100%", borderRadius: 999, background: "linear-gradient(90deg, #e8c987, #c9a45c)" }} />
+              </div>
               <div style={{ display: "flex", gap: 10 }}>
                 <button type="button" className="ui-btn ui-btn-outline" style={{ flex: 1 }} disabled={coins < GACHA_SINGLE_COST} onClick={() => doDraw(1)}>
                   单抽 · {GACHA_SINGLE_COST} 金币
                 </button>
-                <button type="button" className="ui-btn ui-btn-primary" style={{ flex: 1 }} disabled={coins < GACHA_TEN_COST} onClick={() => doDraw(10)}>
-                  十连 · {GACHA_TEN_COST} 金币
+                <button type="button" className="ui-btn ui-btn-primary" style={{ flex: 1, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6 }} disabled={coins < GACHA_TEN_COST} onClick={() => doDraw(10)}>
+                  <Star size={13} strokeWidth={1.6} color="#e8c987" fill="rgba(232, 201, 135, 0.45)" /> 十连 · {GACHA_TEN_COST} 金币
                 </button>
               </div>
               {coins < GACHA_SINGLE_COST ? <div style={{ fontSize: 12, color: "var(--c-danger)" }}>金币不足，去约会或直播赚金币。</div> : null}

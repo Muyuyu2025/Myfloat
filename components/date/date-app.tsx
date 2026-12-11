@@ -3,7 +3,7 @@
 // 选地点 + 选衣服 → 聊天约会（随机触发 2 个剧情事件，3 选 1）→ 结算（好感/金币/结尾/手记）。
 // 视觉：与小手机其他自带 App 一致的默认长相（PageShell + menu-group/g-card/ui-btn 等默认组件）。
 import { useEffect, useRef, useState } from "react";
-import { Coins, Heart, MapPin, Shirt, Sparkles, Send, Check } from "lucide-react";
+import { Coins, Heart, Mail, MapPin, Shirt, Sparkles, Send, Check } from "lucide-react";
 import { PageShell } from "@/components/ui/page-shell";
 import { loadCharacters } from "@/lib/character-storage";
 import type { Character } from "@/lib/character-types";
@@ -446,8 +446,9 @@ export function DateApp({ onClose }: { onClose: () => void }) {
 
           {view === "home" ? (
             <>
-              <div style={{ fontSize: 12.5, color: "var(--c-text)", lineHeight: 1.6, padding: "0 4px" }}>
-                好感度到 50，TA 才会答应；被拒绝的话，1 天内不能再约 TA。
+              <div style={{ display: "flex", alignItems: "flex-start", gap: 7, fontSize: 12.5, color: "var(--c-text)", lineHeight: 1.6, padding: "0 4px" }}>
+                <Mail size={15} strokeWidth={1.5} color="#d98aa5" style={{ flexShrink: 0, marginTop: 2 }} />
+                <span>好感度到 50，TA 才会答应；被拒绝的话，1 天内不能再约 TA。</span>
               </div>
               {characters.length === 0 ? (
                 <div className="ui-empty"><p>还没有角色，先去“角色”页创建一个角色，再回来约会吧。</p></div>
@@ -459,21 +460,21 @@ export function DateApp({ onClose }: { onClose: () => void }) {
                     return (
                       <div key={char.id} className="menu-item" style={{ cursor: "default" }}>
                         {char.avatar ? (
-                          <img src={char.avatar} alt={char.name} style={{ width: 40, height: 40, borderRadius: "50%", objectFit: "cover", flexShrink: 0 }} />
+                          <img src={char.avatar} alt={char.name} style={{ width: 40, height: 40, borderRadius: "50%", objectFit: "cover", flexShrink: 0, boxShadow: "0 0 0 2px rgba(242, 183, 199, 0.55)" }} />
                         ) : (
-                          <span className="ui-avatar" style={{ width: 40, height: 40, fontSize: 16, flexShrink: 0 }}>{char.name.slice(0, 1)}</span>
+                          <span className="ui-avatar" style={{ width: 40, height: 40, fontSize: 16, flexShrink: 0, boxShadow: "0 0 0 2px rgba(242, 183, 199, 0.55)" }}>{char.name.slice(0, 1)}</span>
                         )}
                         <span className="menu-label-group">
                           <span className="menu-label">{char.name}</span>
                           <span className="menu-desc" style={{ display: "flex", alignItems: "center", gap: 8 }}>
                             <span style={{ display: "inline-block", width: 90, height: 4, borderRadius: 999, background: "var(--c-input)", overflow: "hidden" }}>
-                              <span style={{ display: "block", width: `${affection}%`, height: "100%", background: "var(--c-icon-active)", borderRadius: 999 }} />
+                              <span style={{ display: "block", width: `${affection}%`, height: "100%", background: "linear-gradient(90deg, #f3b8c7, #e58aa5)", borderRadius: 999 }} />
                             </span>
                             好感 {affection}
                           </span>
                           {remaining > 0 ? <span className="menu-desc">冷却中，{formatCooldown(remaining)}后才能再约</span> : null}
                         </span>
-                        <button type="button" className="ui-btn ui-btn-soft-action" style={{ padding: "8px 16px" }} disabled={remaining > 0} onClick={() => invite(char)}>邀约</button>
+                        <button type="button" className="ui-btn ui-btn-soft-action" style={{ padding: "8px 16px", display: "inline-flex", alignItems: "center", gap: 5 }} disabled={remaining > 0} onClick={() => invite(char)}><Heart size={13} strokeWidth={1.7} color="#d97895" fill="rgba(232, 154, 178, 0.28)" />邀约</button>
                       </div>
                     );
                   })}

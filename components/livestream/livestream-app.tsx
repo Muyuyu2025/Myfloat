@@ -437,9 +437,9 @@ export function LivestreamApp({ onClose }: { onClose: () => void }) {
         <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0, position: "relative" }}>
           {notice ? <div style={{ padding: "8px 16px 0" }}><div className="g-card" style={{ padding: "10px 14px", fontSize: 12.5, color: "var(--c-text-title)" }}>{notice}</div></div> : null}
 
-          <div style={{ position: "relative", flexShrink: 0, background: "var(--c-panel)", borderBottom: "0.5px solid var(--c-panel-border)", padding: "28px 16px 18px", display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
-            <span style={{ position: "absolute", left: 16, top: 12, display: "inline-flex", alignItems: "center", gap: 5, fontSize: 11, fontWeight: 600, letterSpacing: 0.5, color: "var(--c-danger)" }}>
-              <span style={{ width: 7, height: 7, borderRadius: "50%", background: "var(--c-danger)" }} /> LIVE
+          <div style={{ position: "relative", flexShrink: 0, background: "linear-gradient(135deg, rgba(252, 231, 238, 0.68), rgba(226, 238, 250, 0.68)), var(--c-panel)", borderBottom: "0.5px solid var(--c-panel-border)", padding: "28px 16px 18px", display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
+            <span style={{ position: "absolute", left: 16, top: 12, display: "inline-flex", alignItems: "center", gap: 5, fontSize: 11, fontWeight: 600, letterSpacing: 0.5, color: "#df7f9c" }}>
+              <span style={{ width: 7, height: 7, borderRadius: "50%", background: "#ed93ad" }} /> LIVE
             </span>
             <span style={{ position: "absolute", right: 16, top: 12, display: "inline-flex", alignItems: "center", gap: 4, fontSize: 12, color: "var(--c-text)" }}>
               <Eye size={14} strokeWidth={1.5} /> {viewerCount} 人在看
@@ -465,7 +465,7 @@ export function LivestreamApp({ onClose }: { onClose: () => void }) {
               <div style={{ display: "flex", gap: 10, fontSize: 12, color: "var(--c-text)", marginTop: 2, fontVariantNumeric: "tabular-nums" }}>
                 <span>{formatDuration(durationSec)}</span>
                 {guestChar ? <span>嘉宾：{guestChar.name}</span> : null}
-                <span style={{ display: "inline-flex", alignItems: "center", gap: 3 }}><Heart size={12} strokeWidth={1.5} /> 好感 {getAffection(character.id)}</span>
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 3 }}><Heart size={12} strokeWidth={1.6} color="#df7f9c" fill="rgba(237, 147, 173, 0.28)" /> 好感 {getAffection(character.id)}</span>
               </div>
             </div>
             <button type="button" className={following ? "ui-btn ui-btn-outline" : "ui-btn ui-btn-primary"} style={{ padding: "8px 14px", flexShrink: 0 }} onClick={toggleFollow}>
@@ -550,16 +550,16 @@ export function LivestreamApp({ onClose }: { onClose: () => void }) {
 
           <div style={{ flexShrink: 0, display: "flex", alignItems: "center", gap: 4, padding: "8px 12px 0", background: "var(--c-panel)" }}>
             <button type="button" className="ui-btn ui-btn-ghost" style={{ padding: "8px 10px" }} onClick={() => setLikes(l => l + 1)}>
-              <Heart size={16} strokeWidth={1.5} fill={likes > 0 ? "currentColor" : "none"} /> {likes}
+              <Heart size={16} strokeWidth={1.5} color="#df7f9c" fill={likes > 0 ? "rgba(237, 147, 173, 0.35)" : "none"} /> {likes}
             </button>
             <button type="button" className={panel === "gift" ? "ui-btn ui-btn-soft-action" : "ui-btn ui-btn-ghost"} style={{ padding: "8px 10px" }} onClick={() => setPanel(panel === "gift" ? null : "gift")}>
-              <Gift size={16} strokeWidth={1.5} /> 礼物
+              <Gift size={16} strokeWidth={1.5} color="#d99a68" /> 礼物
             </button>
             <button type="button" className={panel === "captain" ? "ui-btn ui-btn-soft-action" : "ui-btn ui-btn-ghost"} style={{ padding: "8px 10px" }} onClick={() => setPanel(panel === "captain" ? null : "captain")}>
-              <Crown size={16} strokeWidth={1.5} /> 舰长
+              <Crown size={16} strokeWidth={1.5} color="#c9a45c" /> 舰长
             </button>
             <button type="button" className={panel === "sc" ? "ui-btn ui-btn-soft-action" : "ui-btn ui-btn-ghost"} style={{ padding: "8px 10px" }} onClick={() => setPanel(panel === "sc" ? null : "sc")}>
-              <Star size={16} strokeWidth={1.5} /> SC
+              <Star size={16} strokeWidth={1.5} color="#a58ac7" /> SC
             </button>
             <button type="button" className="ui-btn ui-btn-outline" style={{ marginLeft: "auto", padding: "8px 16px" }} onClick={endLive}>下播</button>
           </div>
