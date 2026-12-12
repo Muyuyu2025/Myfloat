@@ -26,4 +26,6 @@ export const CONTENT_APP_ACCENTS: Record<ContentAppId, string> = {
     moments: "#06B6D4",
     group_chat: "#22C55E",
     adventure: "#F97316",
+    date: "#F43F5E",
+    livestream: "#0EA5E9",
 };

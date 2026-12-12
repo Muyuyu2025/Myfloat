@@ -29,6 +29,9 @@ import { CheckPhoneApp } from "@/components/checkphone/checkphone-app";
 import { ShoppingApp } from "@/components/shopping/shopping-app";
 import { GameHubApp } from "@/components/game/game-hub-app";
 import InterviewMagazineApp from "@/components/interview/interview-magazine-app";
+import { DateApp } from "@/components/date/date-app";
+import { LivestreamApp } from "@/components/livestream/livestream-app";
+import { GachaApp } from "@/components/gacha/gacha-app";
 import { CoCreateApp } from "@/components/cocreate/cocreate-app";
 import { AppMarketApp } from "@/components/app-market/app-market-app";
 import { CustomAppRunner } from "@/components/app-market/custom-app-runner";
@@ -95,6 +98,7 @@ import { GRID_COLS, GRID_ROWS, WIDGET_SIZE_CELLS, WIDGET_CATALOG, type WidgetIns
 import { buildOccupancyGrid, canPlaceWidget, placeWidget, createDefaultWidgets, loadWidgets, saveWidgets, loadDIYTemplates, saveDIYTemplates } from "@/lib/widget-storage";
 import {
   createDefaultDesktopIconLayout,
+  appendMissingBuiltInAppIcons,
   getDesktopIconLayoutItems,
   getDesktopPageKey,
   getDesktopPageKeys,
@@ -1439,11 +1443,13 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets }: Deskto
         try {
           const normalized = normalizeLayout(JSON.parse(rawV2), hydratedWidgets, dockIds, hydratedFolders);
           const sane = sanitizeDesktopFolders(hydratedFolders, normalized, hydratedDock, hydratedWidgets);
+          // 新版本新增的内置 App 要补进老用户已存的布局，否则永远看不到入口。
+          const withBuiltins = appendMissingBuiltInAppIcons(sane.layout, hydratedDock);
           setFolders(sane.folders);
-          setLayout(sane.layout);
-          if (sane.changed) {
+          setLayout(withBuiltins.layout);
+          if (sane.changed || withBuiltins.changed) {
             writeDesktopFolders(sane.folders);
-            kvSet(ICON_LAYOUT_STORAGE_KEY, JSON.stringify(sane.layout));
+            kvSet(ICON_LAYOUT_STORAGE_KEY, JSON.stringify(withBuiltins.layout));
           }
           setDesktopReady(true);
           return;
@@ -3952,6 +3958,18 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#121110;color:rgb
       return <GameHubApp onClose={() => setActiveApp(null)} />;
     }
 
+    if (activeApp === "date") {
+      return <DateApp onClose={() => setActiveApp(null)} />;
+    }
+
+    if (activeApp === "livestream") {
+      return <LivestreamApp onClose={() => setActiveApp(null)} />;
+    }
+
+    if (activeApp === "gacha") {
+      return <GachaApp onClose={() => setActiveApp(null)} />;
+    }
+
     if (activeApp === "appmarket") {
       return (
         <AppMarketApp
@@ -4500,7 +4518,7 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#121110;color:rgb
                                       <IconGlyph
                                         id={builtinIconId}
                                         className={
-                                          iconSkinUrl
+                                          iconImageUrl
                                           ? "icon-glyph icon-glyph-hidden"
                                           : "icon-glyph"
                                         }
@@ -4610,7 +4628,7 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#121110;color:rgb
                             <IconGlyph
                               id={builtinIconId}
                               className={
-                                iconSkinUrl
+                                iconImageUrl
                                 ? "icon-glyph icon-glyph-hidden"
                                 : "icon-glyph"
                               }

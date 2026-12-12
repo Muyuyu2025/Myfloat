@@ -233,6 +233,68 @@ export function appendMissingCustomAppIcons(
   return next;
 }
 
+/**
+ * 把已安装但没出现在布局或 dock 里的内置 App 图标补回桌面空位。
+ * 新版本新增内置 App 时，老用户已存的布局里没有新图标，不补就会永远看不到入口。
+ * 优先按默认位置放，放不下再找第 2 页空位、其次任意页空位。
+ */
+export function appendMissingBuiltInAppIcons(
+  layout: DesktopIconLayout,
+  dock: DesktopIconId[] = []
+): { layout: DesktopIconLayout; changed: boolean } {
+  const present = new Set<string>(dock);
+  for (const icon of getDesktopIconLayoutItems(layout)) {
+    present.add(icon.id);
+  }
+  const missing = (Object.keys(ICONS) as IconId[]).filter((id) => !present.has(id));
+  if (missing.length === 0) {
+    return { layout, changed: false };
+  }
+  const defaults = createDefaultDesktopIconLayout();
+  const next = { ...layout } as DesktopIconLayout;
+  const occupied = new Map<DesktopPageKey, Set<string>>();
+  const mark = (pageKey: DesktopPageKey, row: number, col: number) => {
+    const set = occupied.get(pageKey) ?? new Set<string>();
+    set.add(`${row},${col}`);
+    occupied.set(pageKey, set);
+  };
+  for (const pageKey of getDesktopPageKeys(next)) {
+    for (const icon of next[pageKey] ?? []) {
+      mark(pageKey, icon.row, icon.col);
+    }
+  }
+  let changed = false;
+  for (const id of missing) {
+    let placed: { pageKey: DesktopPageKey; row: number; col: number } | null = null;
+    for (const pageKey of ["page1", "page2", "page3"] as const) {
+      const key = pageKey as DesktopPageKey;
+      const def = defaults[key]?.find(item => item.id === id);
+      if (def && !occupied.get(key)?.has(`${def.row},${def.col}`)) {
+        placed = { pageKey: key, row: def.row, col: def.col };
+        break;
+      }
+    }
+    if (!placed) {
+      outer: for (const pageKey of ["page2", "page1", "page3"] as const) {
+        const key = pageKey as DesktopPageKey;
+        for (let row = 1; row <= GRID_ROWS; row++) {
+          for (let col = 1; col <= GRID_COLS; col++) {
+            if (!occupied.get(key)?.has(`${row},${col}`)) {
+              placed = { pageKey: key, row, col };
+              break outer;
+            }
+          }
+        }
+      }
+    }
+    if (!placed) continue;
+    mark(placed.pageKey, placed.row, placed.col);
+    next[placed.pageKey] = [...(next[placed.pageKey] ?? []), { id, row: placed.row, col: placed.col }];
+    changed = true;
+  }
+  return { layout: next, changed };
+}
+
 // ── Desktop folders ───────────────────────────────────
 // 文件夹内容表：folder:xxx → { name, icons }。tile 本身作为普通图标
 // 存在分页布局里；这张表只管"里面装了什么、叫什么"。

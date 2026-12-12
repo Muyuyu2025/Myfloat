@@ -21,7 +21,10 @@ export type IconId =
   | "resource_hub"
   | "characters"
   | "worldbuilder"
-  | "qa";
+  | "qa"
+  | "date"
+  | "livestream"
+  | "gacha";
 
 // 桌面文件夹：以 folder: 前缀的 id 伪装成图标占一个格子参与拖拽/换页，
 // 内容（名字 + 成员图标）另存 DesktopFolderMap。文件夹不允许进 dock。
@@ -54,7 +57,10 @@ export const PAGE_2_DEFAULT: IconId[] = [
   "game",
   "appmarket",
   "story",
-  "mapmode"
+  "mapmode",
+  "date",
+  "livestream",
+  "gacha"
 ];
 
 // 第三页默认图标：右半边 2×2 排布（左半边留给日历组件），位置见 createDefaultDesktopIconLayout
@@ -96,4 +102,7 @@ export const ICONS: Record<IconId, IconMeta> = {
     path: "/world-builder"
   },
   qa: { id: "qa", label: "工坊", tone: "var(--c-icon-qa, #4a505c99)", placeholder: false },
+  date: { id: "date", label: "约会", tone: "var(--c-icon-rose)", placeholder: false },
+  livestream: { id: "livestream", label: "嘀哩嘀哩", tone: "var(--c-icon-blue)", placeholder: false },
+  gacha: { id: "gacha", label: "抽卡", tone: "var(--c-icon-amber)", placeholder: false },
 };

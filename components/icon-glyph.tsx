@@ -33,6 +33,8 @@ import {
   mdiAccount,
   mdiHammerWrench,
   mdiStorefrontOutline,
+  mdiBroadcast,
+  mdiGift,
 } from "@mdi/js";
 
 type IconGlyphProps = {
@@ -62,6 +64,9 @@ const MDI_PATHS: Record<IconId, string> = {
   resources: mdiDatabase,
   resource_hub: mdiStorefrontOutline,
   characters: mdiAccount,
+  date: mdiHeart,
+  livestream: mdiBroadcast,
+  gacha: mdiGift,
 };
 
 export function IconGlyph({ id, className }: IconGlyphProps) {
